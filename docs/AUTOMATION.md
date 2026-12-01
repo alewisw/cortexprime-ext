@@ -49,6 +49,11 @@ Once a pool has dice in it, four buttons roll it:
 Whichever button is used, the result posts to chat as a card showing the rolled dice, Total, and
 Effect die.
 
+**GM Only**: each of the four buttons can be hidden from players with its own **Players: Show …**
+checkbox in System Configuration (all on by default). A hidden button disappears from every
+player's tray immediately; the GM always sees all four. Hiding all four leaves players unable to
+roll.
+
 **Testing:** the **Select Dice Values (test mode only)** checkbox in System Configuration, off by
 default, lets whoever is rolling right-click any die shown in the Roll & Select dialog and pick its
 value directly from a small popup, instead of leaving it to chance. The Total, Effect Dice, chosen

@@ -105,6 +105,19 @@ export const getBestNExcluding = (nonHitchResults, excludedDice, n) => nonHitchR
   .sort((a, b) => b.result - a.result)
   .slice(0, n)
 
+// World settings controlling which Dice Pool roll buttons players see, in tray order.
+export const PLAYER_ROLL_BUTTON_SETTINGS = ['playerRollAndSelect', 'playerRollForEffect', 'playerRollForTotal', 'playerRollToBeat']
+
+// Which tray roll buttons to render, keyed by roll type (as _rollDicePool derives it). The GM
+// always sees all of them; players per the settings above. Roll To Beat additionally needs a
+// beat target, for anyone.
+export const getRollButtonVisibility = ({ isGM, canRollToBeat, settings }) => ({
+  select: isGM || !!settings.playerRollAndSelect,
+  effect: isGM || !!settings.playerRollForEffect,
+  total: isGM || !!settings.playerRollForTotal,
+  toBeat: !!canRollToBeat && (isGM || !!settings.playerRollToBeat)
+})
+
 // Which of the Select Your Dice dialog's two Plot Point boxes ("extra Total die", "extra Effect
 // die") are disabled. A checked box is never disabled, so the player can always uncheck it.
 // An unchecked box is disabled when the budget is already committed, or when there aren't enough

@@ -23,6 +23,10 @@ describe('SYNCED_SETTINGS', () => {
       'doomPoolTraitId',
       'testModeSelectDiceValues',
       'spotlightEnabled',
+      'playerRollAndSelect',
+      'playerRollForEffect',
+      'playerRollForTotal',
+      'playerRollToBeat',
     ])
   })
 

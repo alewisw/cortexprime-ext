@@ -380,16 +380,22 @@
             <div class="flex-col pl-0">
               <button data-action="clearDicePool" class="clear-dice-pool btn btn-secondary-cpt" type="button">{{localize 'Clear'}}</button>
             </div>
+            {{#if rollButtons.select}}
             <div class="flex-col pl-0">
               <button data-action="rollDicePool" class="roll-dice-pool btn btn-primary-cpt" type="button" {{#if rollButtonsDisabled}}disabled{{/if}}>{{localize 'RollAndSelect'}}</button>
             </div>
+            {{/if}}
+            {{#if rollButtons.effect}}
             <div class="flex-col pl-0">
               <button data-action="rollDicePool" class="roll-dice-pool roll-for-effect btn btn-primary-cpt" type="button" {{#if rollButtonsDisabled}}disabled{{/if}}>{{localize 'RollForEffect'}}</button>
             </div>
+            {{/if}}
+            {{#if rollButtons.total}}
             <div class="flex-col pl-0">
               <button data-action="rollDicePool" class="roll-dice-pool roll-for-total btn btn-primary-cpt" type="button" {{#if rollButtonsDisabled}}disabled{{/if}}>{{localize 'RollForTotal'}}</button>
             </div>
-            {{#if canRollToBeat}}
+            {{/if}}
+            {{#if rollButtons.toBeat}}
             <div class="flex-col pl-0">
               <button data-action="rollDicePool" class="roll-dice-pool roll-to-beat btn btn-primary-cpt" type="button" {{#if rollButtonsDisabled}}disabled{{/if}}>{{localize 'RollToBeat'}}</button>
             </div>

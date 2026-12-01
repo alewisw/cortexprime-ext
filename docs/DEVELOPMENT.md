@@ -224,7 +224,7 @@ traits to a dice pool, or roll — and most of the suite would skip.
 | `crisis-pool.spec.js` | Start / edit / end a crisis, with the card and its dice count reaching both players live |
 | `doom-pool.spec.js` | Configuring the actor makes the button appear live for GM *and* players; it opens that actor's sheet |
 | `my-character.spec.js` | A player opens their own sheet; unassigning removes the button live |
-| `dice-pool.spec.js` | GM-only difficulty buttons (and that they replace, not append); custom dice; adding a trait from a character sheet |
+| `dice-pool.spec.js` | GM-only difficulty buttons (and that they replace, not append); custom dice; adding a trait from a character sheet; the `playerRoll*` settings hiding a roll button from players live (never the GM) |
 | `challenge.spec.js` | A Test holds its responder back until the initiator rolls, then enables them live, while the bystander stays locked out; Contest radios lock once underway; Group Challenge needs three participants |
 | `actor-sheet.spec.js` | Trait-set shutdown dims the set *and* strips `add-to-pool`; a GM's shutdown re-renders the owning player's open sheet; additional tabs; the Help link is gone |
 | `mage.spec.js` | The Magick box is GM-only and challenge-gated; the Magick choice is announced live on every tray; a magickal roll is refused without a Powers trait |

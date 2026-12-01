@@ -5,6 +5,7 @@ import {
   getDiceByTotal,
   getExtraDieCheckboxDisabled,
   getPickerCase,
+  getRollButtonVisibility,
   getRollFormula,
   markResultEffect,
   markResultTotals,
@@ -317,5 +318,46 @@ describe('getExtraDieCheckboxDisabled', () => {
   it('never disables a checked box, even when it no longer qualifies', () => {
     expect(state({ nonHitchCount: 2, availablePlotPoints: 0, extraTotalChecked: true, extraEffectChecked: true }))
       .toEqual({ extraTotal: false, extraEffect: false })
+  })
+})
+
+describe('getRollButtonVisibility', () => {
+  const allOn = { playerRollAndSelect: true, playerRollForEffect: true, playerRollForTotal: true, playerRollToBeat: true }
+  const allOff = { playerRollAndSelect: false, playerRollForEffect: false, playerRollForTotal: false, playerRollToBeat: false }
+
+  it('shows the GM every button regardless of settings', () => {
+    expect(getRollButtonVisibility({ isGM: true, canRollToBeat: true, settings: allOff }))
+      .toEqual({ select: true, effect: true, total: true, toBeat: true })
+  })
+
+  it('shows a player every button when all settings are on', () => {
+    expect(getRollButtonVisibility({ isGM: false, canRollToBeat: true, settings: allOn }))
+      .toEqual({ select: true, effect: true, total: true, toBeat: true })
+  })
+
+  it('hides each button from players independently', () => {
+    const cases = [
+      ['playerRollAndSelect', 'select'],
+      ['playerRollForEffect', 'effect'],
+      ['playerRollForTotal', 'total'],
+      ['playerRollToBeat', 'toBeat']
+    ]
+
+    for (const [setting, button] of cases) {
+      const visibility = getRollButtonVisibility({ isGM: false, canRollToBeat: true, settings: { ...allOn, [setting]: false } })
+
+      expect(visibility[button]).toBe(false)
+      expect(Object.values(visibility).filter(Boolean)).toHaveLength(3)
+    }
+  })
+
+  it('hides every button from players when all settings are off', () => {
+    expect(getRollButtonVisibility({ isGM: false, canRollToBeat: true, settings: allOff }))
+      .toEqual({ select: false, effect: false, total: false, toBeat: false })
+  })
+
+  it('never shows Roll To Beat without a beat target, for GM or player', () => {
+    expect(getRollButtonVisibility({ isGM: true, canRollToBeat: false, settings: allOn }).toBeat).toBe(false)
+    expect(getRollButtonVisibility({ isGM: false, canRollToBeat: false, settings: allOn }).toBeat).toBe(false)
   })
 })

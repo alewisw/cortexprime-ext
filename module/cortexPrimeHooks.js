@@ -3,6 +3,7 @@ import { UserDicePool } from './applications/UserDicePool.js'
 import { CortexPrimeActorSheet } from './actor/actor-sheet.js'
 import { getCurrentTheme, localizer, onSettingChanged, setCssVars } from './scripts/foundryHelpers.js'
 import rollDice from './scripts/rollDice.js'
+import { PLAYER_ROLL_BUTTON_SETTINGS } from './scripts/rollDiceLogic.js'
 import { registerCrisisPool } from './scripts/crisisPoolPanel.js'
 import { registerDoomPool } from './scripts/doomPool.js'
 import { registerHitches } from './scripts/hitches.js'
@@ -84,6 +85,15 @@ export default () => {
   // The theme is a world setting, so every client - not just the GM who edited it - repaints
   // when it changes. Open actor sheets re-render too: their templates read the theme (button and
   // tab styles, input borders) and their window width follows its Sheet Scale.
+  // The GM showing/hiding a player roll button must reach every open tray live.
+  onSettingChanged(setting => {
+    if (!PLAYER_ROLL_BUTTON_SETTINGS.some(key => setting.key === `cortexprime-ext.${key}`)) return
+
+    const dicePool = game.cortexprime.UserDicePool
+
+    if (dicePool?.rendered) dicePool.render(true)
+  })
+
   onSettingChanged(setting => {
     if (setting.key !== 'cortexprime-ext.themes') return
 

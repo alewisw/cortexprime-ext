@@ -15,4 +15,8 @@ export const SYNCED_SETTINGS = [
   { key: 'doomPoolTraitId', default: '' },
   { key: 'testModeSelectDiceValues', default: false },
   { key: 'spotlightEnabled', default: true },
+  { key: 'playerRollAndSelect', default: true },
+  { key: 'playerRollForEffect', default: true },
+  { key: 'playerRollForTotal', default: true },
+  { key: 'playerRollToBeat', default: true },
 ]

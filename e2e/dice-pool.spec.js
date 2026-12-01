@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { openAs } from './foundry.js'
 import { TRAY, openTray, addCustomDie, getPool, clearPool } from './helpers/dicePool.js'
 import { closeAllSheets, openActorSheet } from './helpers/sheet.js'
+import { getSetting, setSetting } from './helpers/world.js'
 
 // The Dice Pool tray is where a pool is assembled before rolling. The
 // difficulty buttons are GM-only quick-adds; adding traits comes from the
@@ -89,6 +90,49 @@ test('a custom die can be added to and cleared from the pool', async ({ browser 
   } finally {
     await clearPool(gm.page)
     await gm.context.close()
+  }
+})
+
+// The playerRoll* world settings hide individual roll buttons from players only, and an open
+// player tray must react live (cortexPrimeHooks.js re-renders it on the setting change).
+test('a hidden player roll button disappears from the player\'s tray live, but stays on the GM\'s', async ({ browser }) => {
+  const gm = await openAs(browser, 'gm')
+  const player1 = await openAs(browser, 'player1')
+
+  const wasShown = await getSetting(gm.page, 'playerRollForEffect')
+
+  try {
+    await setSetting(gm.page, 'playerRollForEffect', true)
+
+    await clearPool(gm.page)
+    await clearPool(player1.page)
+    await openTray(gm.page)
+    await openTray(player1.page)
+    await addCustomDie(gm.page, 'GM Die')
+    await addCustomDie(player1.page, 'Player Die')
+
+    const playerEffect = player1.page.locator(`${TRAY} button.roll-for-effect`)
+    const gmEffect = gm.page.locator(`${TRAY} button.roll-for-effect`)
+
+    await expect(playerEffect).toHaveCount(1)
+
+    await setSetting(gm.page, 'playerRollForEffect', false)
+
+    await expect(playerEffect).toHaveCount(0)
+    // The other buttons are untouched (Roll To Beat only shows with a beat target, so not here).
+    await expect(player1.page.locator(`${TRAY} button.roll-for-total`)).toHaveCount(1)
+    await expect(player1.page.locator(`${TRAY} button.roll-dice-pool:not(.roll-for-effect):not(.roll-for-total):not(.roll-to-beat)`)).toHaveCount(1)
+    await expect(gmEffect).toHaveCount(1)
+
+    await setSetting(gm.page, 'playerRollForEffect', true)
+
+    await expect(playerEffect).toHaveCount(1)
+  } finally {
+    await setSetting(gm.page, 'playerRollForEffect', wasShown)
+    await clearPool(gm.page)
+    await clearPool(player1.page)
+    await gm.context.close()
+    await player1.context.close()
   }
 })
 

@@ -8,6 +8,7 @@ import { getDicePoolInvalidReason } from '../scripts/dicePoolValidation.js'
 import { applyTraitToPool } from '../scripts/dicePoolTraitLogic.js'
 import { getChallengeDisplayData, getEligibleRollerIds, getGroupDisplayData } from './userDicePoolLogic.js'
 import { buildPoolRows, buildPromptRows } from '../scripts/promptMirrorLogic.js'
+import { getRollButtonVisibility, PLAYER_ROLL_BUTTON_SETTINGS } from '../scripts/rollDiceLogic.js'
 import { PromptMirrorWindow } from './PromptMirrorWindow.js'
 import {
   canCurrentUserRoll,
@@ -46,6 +47,16 @@ const blankPool = {
 }
 
 const CRISIS_POOL_SOURCE = 'Crisis Pool'
+
+// Roll To Beat needs someone to beat: a responder, an interferer, or a Group duelist.
+const getCanRollToBeat = () => !!getMyResponderId() || !!getMyInterfererId() || getMyGroupRollRole() === 'duel'
+
+// Keyed by roll type ('select'|'effect'|'total'|'toBeat'), per the GM's player roll-button settings.
+const getMyRollButtonVisibility = () => getRollButtonVisibility({
+  isGM: game.user.isGM,
+  canRollToBeat: getCanRollToBeat(),
+  settings: Object.fromEntries(PLAYER_ROLL_BUTTON_SETTINGS.map(key => [key, game.settings.get('cortexprime-ext', key)]))
+})
 
 // The dicePool flag is legitimately absent at times: every write in this class deliberately
 // clears it to null before setting the new value, and a user who has never had a pool has none
@@ -141,7 +152,6 @@ export class UserDicePool extends CortexApplicationV2 {
     const rollToBeatTargets = getRollToBeatTargets()
     const myInterfererId = getMyInterfererId()
     const myGroupRole = getMyGroupRollRole()
-    const canRollToBeat = !!getMyResponderId() || !!myInterfererId || myGroupRole === 'duel'
     // Conceding only makes sense against a single named opponent - not offered for a Test (no
     // one opponent to give in to) or to the GM (Plot Points aren't a GM concept in this system,
     // same reasoning as hasPlotPoints below).
@@ -181,7 +191,7 @@ export class UserDicePool extends CortexApplicationV2 {
       ...await super._prepareContext(options),
       ...dice,
       isGM: game.user.isGM,
-      canRollToBeat,
+      rollButtons: getMyRollButtonVisibility(),
       // system.pp only exists once an Actor Type has been confirmed (_actorTypeConfirm in
       // actor-sheet.js) - a player assigned a not-yet-typed character must not throw opening
       // the tray, just show no Plot Points.
@@ -679,6 +689,9 @@ export class UserDicePool extends CortexApplicationV2 {
         : target.classList.contains('roll-to-beat')
           ? 'toBeat'
           : 'select'
+
+    // Same second layer for a button the GM has hidden from players (stale render, devtools).
+    if (!getMyRollButtonVisibility()[rollType]) return
 
     const targetTotal = rollType === 'toBeat'
       ? getTargetTotal(getMyBeatTargetId())

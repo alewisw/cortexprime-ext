@@ -201,6 +201,44 @@ export const registerSettings = () => {
     config: true,
   })
 
+  // Which Dice Pool roll buttons players see (the GM always sees all four). Keep in step with
+  // PLAYER_ROLL_BUTTON_SETTINGS / getRollButtonVisibility in rollDiceLogic.js.
+  game.settings.register('cortexprime-ext', 'playerRollAndSelect', {
+    name: localizer('PlayerRollAndSelect'),
+    hint: localizer('PlayerRollAndSelectHint'),
+    default: true,
+    scope: 'world',
+    type: Boolean,
+    config: true,
+  })
+
+  game.settings.register('cortexprime-ext', 'playerRollForEffect', {
+    name: localizer('PlayerRollForEffect'),
+    hint: localizer('PlayerRollForEffectHint'),
+    default: true,
+    scope: 'world',
+    type: Boolean,
+    config: true,
+  })
+
+  game.settings.register('cortexprime-ext', 'playerRollForTotal', {
+    name: localizer('PlayerRollForTotal'),
+    hint: localizer('PlayerRollForTotalHint'),
+    default: true,
+    scope: 'world',
+    type: Boolean,
+    config: true,
+  })
+
+  game.settings.register('cortexprime-ext', 'playerRollToBeat', {
+    name: localizer('PlayerRollToBeat'),
+    hint: localizer('PlayerRollToBeatHint'),
+    default: true,
+    scope: 'world',
+    type: Boolean,
+    config: true,
+  })
+
   game.settings.registerMenu('cortexprime-ext', 'ThemeSettings', {
     hint: localizer('ThemeSettingsH'),
     icon: 'fa-solid fa-user-cog',
