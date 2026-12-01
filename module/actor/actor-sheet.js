@@ -9,7 +9,7 @@ import { confirmAction, dialogContent, expandNotesFieldOnEdit, getCurrentTheme, 
 import { selectPlotPointUsage } from '../scripts/plotPointUsageDialog.js'
 import { computeTraitDiceNormalization } from '../scripts/traitDiceNormalization.js'
 import { computeSteppedTemporaryValue, getEffectiveDiceMap, getEffectiveValue, reindexDiceAfterRemoval, stepFaceDown, stepFaceUp } from '../scripts/traitDiceTemporary.js'
-import { canAddDicePointToPool, canHinderDicePointToPool } from '../scripts/dicePoolTraitLogic.js'
+import { canAddDicePointToPool, canChallengeDicePointToPool, canHinderDicePointToPool, tripleDice } from '../scripts/dicePoolTraitLogic.js'
 import { pushDeletedSection } from '../scripts/deletedSectionsLogic.js'
 import { DeletedSectionsDialog } from '../applications/DeletedSectionsDialog.js'
 import { ComplicationDialog } from '../applications/ComplicationDialog.js'
@@ -53,6 +53,7 @@ export class CortexPrimeActorSheet extends foundry.applications.api.HandlebarsAp
       addSubTrait: CortexPrimeActorSheet.prototype._addSubTrait,
       addToPool: CortexPrimeActorSheet.prototype._addToPool,
       addTrait: CortexPrimeActorSheet.prototype._addTrait,
+      challengeToPool: CortexPrimeActorSheet.prototype._challengeToPool,
       closeTraitSetEdit: CortexPrimeActorSheet.prototype._closeTraitSetEdit,
       hinderToPool: CortexPrimeActorSheet.prototype._hinderToPool,
       newDie: CortexPrimeActorSheet.prototype._newDie,
@@ -123,6 +124,9 @@ export class CortexPrimeActorSheet extends foundry.applications.api.HandlebarsAp
       // to be identified the same way to preselect it.
       currentActorTypeIndex: objectFindKey(actorTypes, actorType => actorType.id === currentActorTypeId) ?? null,
       canAddToPool: this.actor.testUserPermission(game.user, CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER),
+      // Gates the Challenge control (traits.html). Open sheets re-render when the spotlight moves -
+      // see spotlight.js.
+      isSpotlit: this._isSpotlit(),
       isGM: game.user.isGM,
       // Either the actor has no type yet (first-time selection) or a GM asked to change it.
       showActorTypePicker: !this.actor.system.actorType || !!this._actorTypeEdit,
@@ -491,7 +495,9 @@ export class CortexPrimeActorSheet extends foundry.applications.api.HandlebarsAp
         value,
         traitPath: path,
         traitSetId: this._traitSetIdFor(path),
-        hindered: false
+          hindered: false,
+        challenged: false,
+        actorId: this.actor.id
       })
     }
   }
@@ -518,8 +524,43 @@ export class CortexPrimeActorSheet extends foundry.applications.api.HandlebarsAp
       value: { 0: '4' },
       traitPath: path,
       traitSetId: this._traitSetIdFor(path),
-      hindered: true
+      hindered: true,
+      challenged: false,
+      actorId: this.actor.id
     })
+  }
+
+  // The Challenge control next to a trait's dice (only rendered on the spotlit actor's sheet, for
+  // its owners, when the Trait Set has Can Challenge These Traits - see traits.html). Adds the
+  // trait's current (effective) die three times; rollDice.js steps the trait down once the pool is
+  // rolled. Skips the consumable-dice prompt for the same reason Hinder does.
+  async _challengeToPool (event, target) {
+    // Nested in the trait name's .add-to-pool span, same as Hinder - see _hinderToPool.
+    event.stopPropagation()
+
+    // Owner, not just Observer: the roll has to write the step-down back to this actor.
+    if (!this.actor.isOwner || !this._isSpotlit()) return
+
+    const { path, label } = target.dataset
+
+    if (!canChallengeDicePointToPool(this.actor.system.actorType, path)) return
+
+    const currentDiceData = foundry.utils.getProperty(this.actor, path)
+
+    await game.cortexprime.UserDicePool._setTraitInPool(this.actor.name, {
+      label,
+      value: tripleDice(getEffectiveDiceMap(currentDiceData.value, currentDiceData.temporaryValue)),
+      traitPath: path,
+      traitSetId: this._traitSetIdFor(path),
+      hindered: false,
+      challenged: true,
+      actorId: this.actor.id
+    })
+  }
+
+  _isSpotlit () {
+    return !!game.settings.get('cortexprime-ext', 'spotlightEnabled') &&
+      game.settings.get('cortexprime-ext', 'spotlightActorId') === this.actor.id
   }
 
   // The Trait Set id a trait's dice `path` belongs to, or null for a path outside any Trait Set

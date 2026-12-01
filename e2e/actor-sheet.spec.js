@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { openAs } from './foundry.js'
 import { SHEET, openActorSheet, closeAllSheets, getActorPath, updateActor } from './helpers/sheet.js'
-import { clearPool, getPool } from './helpers/dicePool.js'
+import { clearPool, getPool, openTray, rollExactly } from './helpers/dicePool.js'
+import { enableTestMode, setSetting, snapshotSettings, restoreSettings } from './helpers/world.js'
 import { confirmYes } from './helpers/dialog.js'
 import { closeOpenApps } from './helpers/apps.js'
 
@@ -305,6 +306,86 @@ test('a Hinder-enabled trait swaps into the pool as a d4, and its dice control s
   } finally {
     await clearPool(gm.page)
     await updateActor(gm.page, ACTOR, { [enableHinderPath]: hinderBefore ?? false })
+    await closeAllSheets(gm.page)
+    await gm.context.close()
+  }
+})
+
+// Can Challenge These Traits: a Trait Set option (single-die sets only) that gives each trait a
+// "!!!" icon - but only on the SPOTLIT actor's sheet, for its owners. Clicking puts the trait in
+// the pool three times; rolling that pool steps the trait's die down via dice.temporaryValue.
+// Covers the full loop the unit tests can't: spotlight-driven re-render, the click, and the
+// post-roll write back to the actor (rollDice.js).
+test('a challengeable trait on the spotlit actor adds x3 and steps down on roll', async ({ browser }) => {
+  const gm = await openAs(browser, 'gm')
+
+  const sheet = await openActorSheet(gm.page, ACTOR)
+
+  const traitSetIndex = await findPoolableTraitSetIndex(sheet)
+  test.skip(traitSetIndex === null, `${ACTOR} has no trait set with poolable traits`)
+
+  const dicePath = await blockFor(gm.page, traitSetIndex).evaluate(block => {
+    const candidates = [...block.querySelectorAll('.add-to-pool[data-path]')]
+    const match = candidates.find(el => /^system\.actorType\.traitSets\.\d+\.traits\.\d+\.dice$/.test(el.dataset.path))
+
+    return match?.dataset.path ?? null
+  })
+  test.skip(dicePath === null, `${ACTOR}'s poolable trait set has no top-level poolable trait`)
+
+  const traitSetPath = `system.actorType.traitSets.${traitSetIndex}`
+  const traitSetBefore = await getActorPath(gm.page, ACTOR, traitSetPath)
+  const actorId = await gm.page.evaluate(name => window.game.actors.getName(name).id, ACTOR)
+  const settingsBefore = await snapshotSettings(gm.page, ['testModeSelectDiceValues', 'spotlightEnabled', 'spotlightActorId', 'lastGmRoll'])
+
+  const entriesFor = async page => {
+    const pool = await getPool(page)
+    return Object.values(pool?.pool ?? {})
+      .flatMap(source => Object.values(source ?? {}))
+      .filter(entry => entry.traitPath === dicePath)
+  }
+
+  const challengeIcon = gm.page.locator(`${SHEET} .challenge-to-pool[data-path="${dicePath}"]`)
+
+  try {
+    await clearPool(gm.page)
+    await enableTestMode(gm.page)
+    await setSetting(gm.page, 'spotlightEnabled', true)
+    await setSetting(gm.page, 'spotlightActorId', '')
+
+    // A known single d8 with no temporary step, on a challengeable single-die Trait Set.
+    await updateActor(gm.page, ACTOR, {
+      [`${traitSetPath}.settings.canChallenge`]: true,
+      [`${traitSetPath}.settings.hasMultipleDice`]: false,
+      [`${dicePath}.==value`]: { 0: '8' },
+      [`${dicePath}.==temporaryValue`]: {}
+    })
+
+    // Not spotlit: no icon.
+    await expect(gm.page.locator(`${SHEET} .add-to-pool[data-path="${dicePath}"]`)).toHaveCount(1)
+    await expect(challengeIcon).toHaveCount(0)
+
+    // Spotlight moves onto the actor: the open sheet re-renders with the icon.
+    await setSetting(gm.page, 'spotlightActorId', actorId)
+    await expect(challengeIcon).toHaveCount(1)
+
+    await challengeIcon.click()
+
+    await expect.poll(() => entriesFor(gm.page)).toEqual([
+      expect.objectContaining({ value: { 0: '8', 1: '8', 2: '8' }, challenged: true, hindered: false, actorId, traitPath: dicePath })
+    ])
+
+    // The sheet covers the tray at the test viewport - close it before rolling.
+    await closeAllSheets(gm.page)
+    await openTray(gm.page)
+    await rollExactly(gm.page, [2, 2, 2])
+
+    await expect.poll(() => getActorPath(gm.page, ACTOR, `${dicePath}.temporaryValue`)).toEqual({ 0: '6' })
+    // The real value is untouched - only the temporary step moved.
+    expect(await getActorPath(gm.page, ACTOR, `${dicePath}.value`)).toEqual({ 0: '8' })
+  } finally {
+    await clearPool(gm.page)
+    await updateActor(gm.page, ACTOR, { [`system.actorType.traitSets.==${traitSetIndex}`]: traitSetBefore })
+    await restoreSettings(gm.page, settingsBefore)
     await closeAllSheets(gm.page)
     await gm.context.close()
   }

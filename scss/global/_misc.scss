@@ -57,9 +57,9 @@
   }
 }
 
-// Same dice glyph as .add-to-pool, with a large X overlaid dead center, covering it — the
-// "hinder this" version of the icon it sits beside, rather than an unrelated symbol.
-.hinder-to-pool {
+// Same dice glyph as .add-to-pool with a mark overlaid dead center - a variant of the icon it sits
+// beside, rather than an unrelated symbol. Shared by Hinder (X) and Challenge (!!!).
+%dice-with-overlay {
   display: inline-block;
   position: relative;
   width: 1em;
@@ -71,13 +71,33 @@
 
   &::after {
     color: var(--cp-button-secondary-color, #b30044);
-    content: "\f00d";
-    font-family: "Font Awesome 6 Pro", "Font Awesome 6 Free";
-    font-size: 1.3em;
     left: 50%;
     position: absolute;
     top: 50%;
     transform: translate(-50%, -50%);
+  }
+}
+
+.hinder-to-pool {
+  @extend %dice-with-overlay;
+
+  &::after {
+    content: "\f00d";
+    font-family: "Font Awesome 6 Pro", "Font Awesome 6 Free";
+    font-size: 1.3em;
+  }
+}
+
+.challenge-to-pool {
+  @extend %dice-with-overlay;
+
+  &::after {
+    content: "!!!";
+    font-family: sans-serif;
+    font-size: 0.9em;
+    font-weight: 900;
+    letter-spacing: -0.05em;
+    white-space: nowrap;
   }
 }
 

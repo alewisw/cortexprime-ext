@@ -212,6 +212,18 @@
               <span class="input-label-cpt mb-0 ml-2">{{localize 'HasMultipleDice'}}</span>
             </label>
           </div>
+          {{! Challenge triples a single die and steps that die down after the roll, so it is only
+              meaningful for single-die traits - mutually exclusive with Has Multiple Dice. }}
+          <div class="{{ternary (or (not traitSet.settings.hasDice) (ne traitSet.settings.hasMultipleDice false)) 'shutdown' ''}}">
+            <label class="flex flex-ac">
+              <div class="checkmark-container">
+                <input class="input-checkbox-cpt" name="{{concat 'actorTypes.' path '.' traitSetIndex '.settings.canChallenge'}}" type="checkbox" {{checked
+                  traitSet.settings.canChallenge}}{{{ternary (or (not traitSet.settings.hasDice) (ne traitSet.settings.hasMultipleDice false)) ' disabled="disabled"' '' }}}>
+                <div class="checkmark-cpt"></div>
+              </div>
+              <span class="input-label-cpt mb-0 ml-2">{{localize 'CanChallengeTraits'}}</span>
+            </label>
+          </div>
         </div>
       </div>
     </div>
@@ -220,6 +232,7 @@
       <div class="section-background-alternate"></div>
       <p class="my-2"><span class="descriptor-label-cpt">{{localize 'HasLabels'}}:</span> {{localize 'HasLabelsDescription'}}</p>
       <p class="my-2"><span class="descriptor-label-cpt">{{localize 'ConsumableDice'}}:</span> {{localize 'ConsumableDiceDescription'}}</p>
+      <p class="my-2"><span class="descriptor-label-cpt">{{localize 'CanChallengeTraits'}}:</span> {{localize 'CanChallengeTraitsDescription'}}</p>
     </div>
     <div class="separator-cpt"></div>
     <div class="relative-section">

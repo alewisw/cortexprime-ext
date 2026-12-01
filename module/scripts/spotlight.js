@@ -1,6 +1,7 @@
 // Lets the GM highlight which connected player's character currently has the narrative
 // spotlight; visible to all players via a floating-panel widget.
 import { FloatingPanel } from '../applications/FloatingPanel.js'
+import { CortexPrimeActorSheet } from '../actor/actor-sheet.js'
 import { onSettingChanged } from './foundryHelpers.js'
 
 const getConnectedPlayerActors = () => game.users.contents
@@ -39,6 +40,12 @@ export const registerSpotlight = () => {
   onSettingChanged(setting => {
     if (setting.key === 'cortexprime-ext.spotlightActorId' || setting.key === 'cortexprime-ext.spotlightEnabled') {
       game.cortexprime.FloatingPanel?.refresh()
+
+      // The Challenge control only renders on the spotlit actor's sheet (traits.html), so both the
+      // actor losing the spotlight and the one gaining it need repainting.
+      for (const app of foundry.applications.instances.values()) {
+        if (app instanceof CortexPrimeActorSheet && app.rendered) app.render()
+      }
     }
   })
 

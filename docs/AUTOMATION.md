@@ -62,6 +62,23 @@ across the 1/2+ boundary can turn a Botch into a normal roll or vice versa. The 
 what gets posted to chat and recorded, exactly as if it had really been rolled. Meant for testing
 specific scenarios (a Hitch, a Botch, an exact Total), not for regular play.
 
+### Challenging a trait
+
+A Trait Set with **Can Challenge These Traits** ticked (Actor Types → Trait Set → Dice Settings)
+gives each of its traits a **Challenge** control — the dice icon with **!!!** over it — next to the
+add-to-pool dice icon. It only shows:
+
+- on the sheet of the actor that currently has the **Spotlight**, and
+- to that actor's owners (its player and the GM).
+
+Clicking it adds the trait's current die to the pool **three times** (a d8 becomes d8 d8 d8). When
+that pool is rolled, the trait's die is **stepped down one rung temporarily** (e.g. d8 → d6, shown
+with the usual temporary badge); use the step-up arrow beside it to restore it. A d4 can't step
+lower. Clicking the plain dice icon (or Hinder) afterwards swaps the challenged dice back out.
+
+The option is only available on single-die Trait Sets: it's greyed out while **Has Dice** is off or
+**Has Multiple Dice** is on. Existing actors pick up the change through **Update Settings**.
+
 ### Watching what players are doing (GM only)
 
 So the GM can coach a player through their choices, the GM's Dice Pool tray shows two read-only

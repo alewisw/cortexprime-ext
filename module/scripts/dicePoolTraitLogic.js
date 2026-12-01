@@ -1,5 +1,6 @@
-// Pure logic for putting a Trait into the dice pool — used by both the plain "add to pool" click
-// and the Hinder click, which differ only in which value (and hindered flag) they ask for.
+// Pure logic for putting a Trait into the dice pool — used by the plain "add to pool" click, the
+// Hinder click and the Challenge click, which differ only in which value (and hindered/challenged
+// flags) they ask for.
 //
 // Kept free of Foundry globals so it's unit-testable; the flag read/write lives in
 // UserDicePool.js's _setTraitInPool.
@@ -55,14 +56,18 @@ const appendEntry = (poolBySource, source, entry) => {
  * hindered d4 and its real value are always distinguishable even if the real value also happens to
  * be a d4. A corrected instance takes on the newly requested `hindered` state along with its value:
  * the plain dice click (hindered: false) both adds/updates at the real value AND de-hinders any
- * stray instance still sitting at the Hinder value.
+ * stray instance still sitting at the Hinder value. `challenged` follows exactly the same rule:
+ * a Challenge click (tripled value) replaces a plain/hindered instance, and a plain or Hinder click
+ * replaces a challenged one, clearing the flag.
  *
  * `poolBySource` is the pool's `{ [source]: { [index]: entry } }` map (dicePool.pool in the user
  * flag). Returns a new object of the same shape; never mutates its input.
  */
-export const applyTraitToPool = (poolBySource, { source, traitPath, label, value, traitSetId, hindered }) => {
+export const applyTraitToPool = (poolBySource, { source, traitPath, label, value, traitSetId, hindered, challenged = false, actorId = null }) => {
   const pool = poolBySource ?? {}
-  const newEntry = { label, value, traitPath, traitSetId, hindered }
+  // `actorId` lets the roll find the actor again to step a challenged trait down afterwards -
+  // `source` is the actor's NAME, which isn't unique.
+  const newEntry = { label, value, traitPath, traitSetId, hindered, challenged, actorId }
 
   // No identity to match against - mirrors the pre-Hinder behaviour of always appending (custom
   // dice, assets, complications: none of these route through this function today, but nothing here
@@ -77,7 +82,7 @@ export const applyTraitToPool = (poolBySource, { source, traitPath, label, value
   }
 
   const corrected = wrongInstances.reduce(
-    (acc, instance) => replaceInstance(acc, instance, { value, hindered }),
+    (acc, instance) => replaceInstance(acc, instance, { value, hindered, challenged }),
     pool
   )
 
@@ -147,7 +152,10 @@ const resolveDicePoint = (actorType, path) => {
       hasDice: traitSet?.settings?.hasDice,
       traitSetShutdown: traitSet?.shutdown,
       traitShutdown: trait?.shutdown,
-      enableHinder: trait?.enableHinder
+      enableHinder: trait?.enableHinder,
+      // Mutually exclusive with Has Multiple Dice (the settings checkbox is disabled then), so a
+      // stale canChallenge left ticked from before Has Multiple Dice was turned on never counts.
+      canChallenge: !!traitSet?.settings?.canChallenge && traitSet?.settings?.hasMultipleDice === false
     }
   }
 
@@ -178,6 +186,28 @@ export const canHinderDicePointToPool = (actorType, path) => {
 
   return point?.kind === 'trait' && !!point.enableHinder && isShutdownGated(point)
 }
+
+// Challenge is offered on the same main/custom Traits as Hinder, gated by the Trait Set's
+// Can Challenge These Traits option instead of a per-Trait flag. (The spotlight and ownership
+// checks need Foundry state, so they live in actor-sheet.js.)
+export const canChallengeDicePointToPool = (actorType, path) => {
+  const point = resolveDicePoint(actorType, path)
+
+  return point?.kind === 'trait' && !!point.canChallenge && isShutdownGated(point)
+}
+
+// Every face repeated three times, reindexed from 0: { 0: '8' } -> { 0: '8', 1: '8', 2: '8' }.
+export const tripleDice = value => Object.values(value ?? {})
+  .flatMap(face => [face, face, face])
+  .reduce((acc, face, index) => ({ ...acc, [index]: face }), {})
+
+/**
+ * The traits a roll must step down afterwards: one `{ actorId, traitPath }` per challenged pool
+ * entry. Entries missing either half can't be located again, so they're skipped.
+ */
+export const getChallengeStepDowns = poolEntries => (poolEntries ?? [])
+  .filter(entry => entry?.challenged && entry.actorId && entry.traitPath)
+  .map(({ actorId, traitPath }) => ({ actorId, traitPath }))
 
 const CHALLENGE_TYPES = ['test', 'contest', 'group']
 

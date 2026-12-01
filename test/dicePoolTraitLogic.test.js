@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyTraitToPool, canAddDicePointToPool, canHinderDicePointToPool, getHinderRewards } from '../module/scripts/dicePoolTraitLogic.js'
+import { applyTraitToPool, canAddDicePointToPool, canChallengeDicePointToPool, canHinderDicePointToPool, getChallengeStepDowns, getHinderRewards, tripleDice } from '../module/scripts/dicePoolTraitLogic.js'
 
 const place = (pool, overrides) => applyTraitToPool(pool, {
   source: 'Distinctions',
@@ -17,7 +17,7 @@ describe('applyTraitToPool', () => {
 
     expect(result).toEqual({
       Distinctions: {
-        0: { label: 'Distinction 1', value: { 0: '8' }, traitPath: 'system.actorType.traitSets.0.traits.0.dice', traitSetId: '_11', hindered: false }
+        0: { label: 'Distinction 1', value: { 0: '8' }, traitPath: 'system.actorType.traitSets.0.traits.0.dice', traitSetId: '_11', hindered: false, challenged: false, actorId: null }
       }
     })
   })
@@ -30,7 +30,7 @@ describe('applyTraitToPool', () => {
 
     expect(Object.keys(result.Distinctions)).toEqual(['0'])
     expect(result.Distinctions[0]).toEqual({
-      label: 'Distinction 1', value: { 0: '8' }, traitPath: 'system.actorType.traitSets.0.traits.0.dice', traitSetId: '_11', hindered: false
+      label: 'Distinction 1', value: { 0: '8' }, traitPath: 'system.actorType.traitSets.0.traits.0.dice', traitSetId: '_11', hindered: false, challenged: false, actorId: null
     })
   })
 
@@ -113,6 +113,84 @@ describe('applyTraitToPool', () => {
     place(pool, { value: { 0: '4' }, hindered: true })
 
     expect(pool).toEqual(snapshot)
+  })
+})
+
+describe('applyTraitToPool - challenged', () => {
+  const tripled = { 0: '8', 1: '8', 2: '8' }
+
+  it('records challenged and actorId on the new entry', () => {
+    const result = place({}, { value: tripled, challenged: true, actorId: 'a1' })
+
+    expect(result.Distinctions[0]).toEqual(expect.objectContaining({ value: tripled, challenged: true, actorId: 'a1', hindered: false }))
+  })
+
+  it('a Challenge click replaces a plain instance in place', () => {
+    const pool = place({})
+    const result = place(pool, { value: tripled, challenged: true, actorId: 'a1' })
+
+    expect(Object.keys(result.Distinctions)).toEqual(['0'])
+    expect(result.Distinctions[0]).toEqual(expect.objectContaining({ value: tripled, challenged: true }))
+  })
+
+  it('a plain click replaces a challenged instance and clears the flag', () => {
+    const pool = place({}, { value: tripled, challenged: true, actorId: 'a1' })
+    const result = place(pool, { actorId: 'a1' })
+
+    expect(Object.keys(result.Distinctions)).toEqual(['0'])
+    expect(result.Distinctions[0]).toEqual(expect.objectContaining({ value: { 0: '8' }, challenged: false }))
+  })
+
+  it('a Hinder click replaces a challenged instance, and a Challenge click replaces a hindered one', () => {
+    const challenged = place({}, { value: tripled, challenged: true })
+    const hindered = place(challenged, { value: { 0: '4' }, hindered: true })
+
+    expect(Object.keys(hindered.Distinctions)).toEqual(['0'])
+    expect(hindered.Distinctions[0]).toEqual(expect.objectContaining({ value: { 0: '4' }, hindered: true, challenged: false }))
+
+    const rechallenged = place(hindered, { value: tripled, challenged: true })
+
+    expect(Object.keys(rechallenged.Distinctions)).toEqual(['0'])
+    expect(rechallenged.Distinctions[0]).toEqual(expect.objectContaining({ value: tripled, hindered: false, challenged: true }))
+  })
+})
+
+describe('tripleDice', () => {
+  it('repeats a single die three times', () => {
+    expect(tripleDice({ 0: '8' })).toEqual({ 0: '8', 1: '8', 2: '8' })
+  })
+
+  it('repeats every face, reindexed from 0', () => {
+    expect(tripleDice({ 0: '8', 1: '6' })).toEqual({ 0: '8', 1: '8', 2: '8', 3: '6', 4: '6', 5: '6' })
+  })
+
+  it('is empty for no dice', () => {
+    expect(tripleDice({})).toEqual({})
+    expect(tripleDice(undefined)).toEqual({})
+  })
+})
+
+describe('getChallengeStepDowns', () => {
+  it('returns actorId + traitPath for challenged entries only', () => {
+    const entries = [
+      { label: 'A', challenged: true, actorId: 'a1', traitPath: 'p.a', value: { 0: '8', 1: '8', 2: '8' } },
+      { label: 'B', challenged: false, actorId: 'a1', traitPath: 'p.b' },
+      { label: 'C', hindered: true, actorId: 'a1', traitPath: 'p.c' }
+    ]
+
+    expect(getChallengeStepDowns(entries)).toEqual([{ actorId: 'a1', traitPath: 'p.a' }])
+  })
+
+  it('skips challenged entries that cannot be located again', () => {
+    expect(getChallengeStepDowns([
+      { challenged: true, actorId: null, traitPath: 'p.a' },
+      { challenged: true, actorId: 'a1', traitPath: null }
+    ])).toEqual([])
+  })
+
+  it('is empty for no entries', () => {
+    expect(getChallengeStepDowns([])).toEqual([])
+    expect(getChallengeStepDowns(undefined)).toEqual([])
   })
 })
 
@@ -302,5 +380,55 @@ describe('canHinderDicePointToPool', () => {
     expect(canHinderDicePointToPool(type, 'system.actorType.simpleTraits.0.dice')).toBe(false)
     expect(canHinderDicePointToPool(type, 'system.actorType.assets.0.dice')).toBe(false)
     expect(canHinderDicePointToPool(type, 'system.actorType.complications.0.dice')).toBe(false)
+  })
+})
+
+describe('canChallengeDicePointToPool', () => {
+  const challengeable = () => {
+    const type = actorType()
+    type.traitSets[0].settings.canChallenge = true
+    type.traitSets[0].settings.hasMultipleDice = false
+    return type
+  }
+
+  it('allows a main or custom Trait on a challengeable single-die Trait Set', () => {
+    expect(canChallengeDicePointToPool(challengeable(), 'system.actorType.traitSets.0.traits.0.dice')).toBe(true)
+    expect(canChallengeDicePointToPool(challengeable(), 'system.actorType.traitSets.0.customTraits.0.dice')).toBe(true)
+  })
+
+  it('refuses when the Trait Set does not have Can Challenge These Traits', () => {
+    const type = challengeable()
+    type.traitSets[0].settings.canChallenge = false
+
+    expect(canChallengeDicePointToPool(type, 'system.actorType.traitSets.0.traits.0.dice')).toBe(false)
+  })
+
+  it('refuses when Has Multiple Dice is on - explicitly, or by default (unset)', () => {
+    const on = challengeable()
+    on.traitSets[0].settings.hasMultipleDice = true
+    const unset = challengeable()
+    delete unset.traitSets[0].settings.hasMultipleDice
+
+    expect(canChallengeDicePointToPool(on, 'system.actorType.traitSets.0.traits.0.dice')).toBe(false)
+    expect(canChallengeDicePointToPool(unset, 'system.actorType.traitSets.0.traits.0.dice')).toBe(false)
+  })
+
+  it('refuses a challengeable Trait that is otherwise not addable (shut down, no dice)', () => {
+    const shutdown = challengeable()
+    shutdown.traitSets[0].traits[0].shutdown = true
+    const noDice = challengeable()
+    noDice.traitSets[0].settings.hasDice = false
+
+    expect(canChallengeDicePointToPool(shutdown, 'system.actorType.traitSets.0.traits.0.dice')).toBe(false)
+    expect(canChallengeDicePointToPool(noDice, 'system.actorType.traitSets.0.traits.0.dice')).toBe(false)
+  })
+
+  it('never offers Challenge on a Sub-Trait, a Simple Trait, an Asset or a Complication', () => {
+    const type = challengeable()
+
+    expect(canChallengeDicePointToPool(type, 'system.actorType.traitSets.0.traits.0.subTraits.0.dice')).toBe(false)
+    expect(canChallengeDicePointToPool(type, 'system.actorType.simpleTraits.0.dice')).toBe(false)
+    expect(canChallengeDicePointToPool(type, 'system.actorType.assets.0.dice')).toBe(false)
+    expect(canChallengeDicePointToPool(type, 'system.actorType.complications.0.dice')).toBe(false)
   })
 })

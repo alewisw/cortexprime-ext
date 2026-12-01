@@ -336,13 +336,13 @@ export class UserDicePool extends CortexApplicationV2 {
     await this.render(true)
   }
 
-  // Every trait control on the actor sheet (the plain "add to pool" click and the Hinder click)
-  // routes through this: they differ only in the value/hindered state they ask for.
+  // Every trait control on the actor sheet (the plain "add to pool", Hinder and Challenge clicks)
+  // routes through this: they differ only in the value/hindered/challenged state they ask for.
   // applyTraitToPool decides whether that lands as a fresh entry or a correction to whatever's
   // already in the pool for this trait — see dicePoolTraitLogic.js for the exact rule.
-  async _setTraitInPool (source, { label, value, traitPath = null, traitSetId = null, hindered = false }) {
+  async _setTraitInPool (source, { label, value, traitPath = null, traitSetId = null, hindered = false, challenged = false, actorId = null }) {
     await updateDicePool(current => {
-      current.pool = applyTraitToPool(current.pool, { source, traitPath, label, value, traitSetId, hindered })
+      current.pool = applyTraitToPool(current.pool, { source, traitPath, label, value, traitSetId, hindered, challenged, actorId })
       return current
     })
 

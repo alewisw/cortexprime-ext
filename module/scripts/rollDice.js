@@ -1,7 +1,9 @@
 import { dialogContent, getCurrentTheme, localizer, onSettingChanged, showPlotPointSpendAnimation } from './foundryHelpers.js'
 import { previewCrisisReduction } from './crisisPool.js'
 import { flattenPoolEntries } from './dicePoolValidation.js'
-import { getHinderRewards } from './dicePoolTraitLogic.js'
+import { getChallengeStepDowns, getHinderRewards } from './dicePoolTraitLogic.js'
+import { computeSteppedTemporaryValue } from './traitDiceTemporary.js'
+import { replaceAt } from './documentUpdateLogic.js'
 import { getBestNExcluding, getDiceByEffect, getDiceByTotal, getExtraDieCheckboxDisabled, getPickerCase, getRollFormula, sortHitches, sortResults } from './rollDiceLogic.js'
 import { applyContestEffectStepDown, computeHeroicStepUp, getActiveChallenge, getDiceByTargetTotal, getMyBeatTargetId, getMyChallengeTarget, getMyResponderId, getTargetRecord, getTargetTotal, recordRollResult } from './rollToBeat.js'
 
@@ -580,5 +582,20 @@ export default async function (pool, rollType, targetTotal, spendPlotPointForExt
     for (const { label } of getHinderRewards(flatPoolEntries, challengeType)) {
       await game.user.character.changePpBy(1, false, game.i18n.format('HinderPlotPointReason', { trait: label }))
     }
+  }
+
+  // Each challenged trait steps its die down one rung, temporarily (the same temporaryValue the
+  // sheet's step arrows write, so the owner undoes it the same way). Challenge is only offered on
+  // single-die Trait Sets, hence index 0. Owner-only - the Challenge control is too, but the pool
+  // could still be rolled by someone who has since lost ownership.
+  for (const { actorId, traitPath } of getChallengeStepDowns(flatPoolEntries)) {
+    const actor = game.actors.get(actorId)
+    const diceData = actor?.isOwner ? foundry.utils.getProperty(actor, traitPath) : null
+
+    if (!diceData?.value?.[0]) continue
+
+    const temporaryValue = computeSteppedTemporaryValue(diceData.value, diceData.temporaryValue, '0', 'down')
+
+    await actor.update(replaceAt(traitPath, { temporaryValue }))
   }
 }

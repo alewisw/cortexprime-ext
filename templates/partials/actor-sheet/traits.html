@@ -19,6 +19,13 @@
                  data-label="{{ternary (and ../settings.hasLabel trait.label) (ternary (and trait.label trait.name) (concat trait.label ' (' trait.name ')')) trait.name}}"
                  data-path="{{concat ../path '.' ../target '.' traitIndex '.dice'}}"></i>
             {{/if}}
+            {{! Challenge: spotlit actor's owners only, single-die Trait Sets only - the same gate as
+                canChallengeDicePointToPool plus the spotlight/owner checks in _challengeToPool. }}
+            {{#if (and (and ../settings.canChallenge (eq ../settings.hasMultipleDice false)) (and (and ../owner ../isSpotlit) (and ../canAddToPool (and (and (not ../traitSetShutdown) (not trait.shutdown)) (and ../settings.hasDice trait.dice.value.[0])))))}}
+              <i data-action="challengeToPool" class="challenge-to-pool mx-1" title="{{localize 'ChallengeTrait'}}"
+                 data-label="{{ternary (and ../settings.hasLabel trait.label) (ternary (and trait.label trait.name) (concat trait.label ' (' trait.name ')')) trait.name}}"
+                 data-path="{{concat ../path '.' ../target '.' traitIndex '.dice'}}"></i>
+            {{/if}}
             {{ternary (and ../settings.hasLabel trait.label) trait.label trait.name}}
           </span>
           {{#if ../settings.hasDice}}
