@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canUndoRoll, computeUndoChallenge, resolveUndoState } from '../module/scripts/rollUndoLogic.js'
+import { canUndoRoll, computeAutoEffectReversal, computeUndoChallenge, resolveUndoState } from '../module/scripts/rollUndoLogic.js'
 
 const undoable = overrides => ({
   actorId: 'actor1',
@@ -235,5 +235,48 @@ describe('resolveUndoState', () => {
 
   it('treats a missing target list as no targets at all', () => {
     expect(resolveUndoState({ rollFlag, snapshot })).toBeNull()
+  })
+})
+
+describe('computeAutoEffectReversal', () => {
+  const stepDown = { actorId: 'a1', traitPath: 'system.actorType.traitSets.0.traits.0.dice', before: {}, after: { 0: '6' } }
+  const live = value => () => value
+
+  it('restores a challenged trait still holding exactly what the roll left', () => {
+    const result = computeAutoEffectReversal({ autoEffects: { challengeStepDowns: [stepDown] }, readTemporaryValue: live({ 0: '6' }) })
+
+    expect(result.stepDownRestores).toEqual([{ actorId: 'a1', traitPath: stepDown.traitPath, temporaryValue: {} }])
+  })
+
+  it('leaves a trait alone once it has been stepped by hand since the roll', () => {
+    const result = computeAutoEffectReversal({ autoEffects: { challengeStepDowns: [stepDown] }, readTemporaryValue: live({}) })
+
+    expect(result.stepDownRestores).toEqual([])
+  })
+
+  it('reads each step-down by its own actor and path', () => {
+    const calls = []
+    computeAutoEffectReversal({
+      autoEffects: { challengeStepDowns: [stepDown] },
+      readTemporaryValue: (actorId, traitPath) => { calls.push([actorId, traitPath]); return { 0: '6' } }
+    })
+
+    expect(calls).toEqual([['a1', stepDown.traitPath]])
+  })
+
+  it('takes back every Hinder Plot Point the roller still has', () => {
+    expect(computeAutoEffectReversal({ autoEffects: { hinderPlotPoints: 2 }, currentPp: 3, readTemporaryValue: live() }).plotPointsToRemove).toBe(2)
+  })
+
+  it('never takes more than the roller has left - spent ones stay spent', () => {
+    expect(computeAutoEffectReversal({ autoEffects: { hinderPlotPoints: 2 }, currentPp: 1, readTemporaryValue: live() }).plotPointsToRemove).toBe(1)
+    expect(computeAutoEffectReversal({ autoEffects: { hinderPlotPoints: 2 }, currentPp: 0, readTemporaryValue: live() }).plotPointsToRemove).toBe(0)
+  })
+
+  it('does nothing for a record with no autoEffects (older rolls, or already undone)', () => {
+    for (const autoEffects of [null, undefined, {}]) {
+      expect(computeAutoEffectReversal({ autoEffects, currentPp: 5, readTemporaryValue: live() }))
+        .toEqual({ stepDownRestores: [], plotPointsToRemove: 0 })
+    }
   })
 })

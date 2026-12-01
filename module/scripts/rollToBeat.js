@@ -6,12 +6,14 @@ import { localizer, onSettingChanged } from './foundryHelpers.js'
 import { isCrisisPoolActive, reduceCrisisPoolByEffectDie } from './crisisPool.js'
 import { runExclusive } from './asyncMutex.js'
 
-const blankRecord = { total: 0, effectDice: [], won: null, rolledAt: 0, dice: [], poolEntries: [] }
+const blankRecord = { total: 0, effectDice: [], won: null, rolledAt: 0, dice: [], poolEntries: [], autoEffects: null }
 const blankChallenge = { type: null, initiatorId: null, responderIds: [], updatedAt: 0, interference: null, group: null }
 
 // A fresh copy of the "never rolled" record. Exported so an undo (rollUndo.js) can blank a roll
 // with exactly the shape the read path already defaults to — a rolledAt of 0 is what makes every
 // downstream reactor skip it.
+// autoEffects is null rather than absent: the undo writes this with setFlag, which MERGES, so only
+// an explicit null actually wipes the undone roll's autoEffects (and with it any second reversal).
 export const getBlankRecord = () => ({ ...blankRecord, effectDice: [], dice: [], poolEntries: [] })
 
 // `dice` is every die this roll actually put on the table as [{ faces, result }] — kept alongside
@@ -20,17 +22,21 @@ export const getBlankRecord = () => ({ ...blankRecord, effectDice: [], dice: [],
 // because the dice pool itself is cleared the moment a roll starts, so which Trait Sets contributed
 // can't be recovered afterwards (module/mage/paradox.js needs the Powers dice). Deliberately
 // generic — no rule set knows about it here.
+// `autoEffects` is what the roll did on its own, with no GM confirmation, that the GM's Undo has to
+// take back so the re-roll doesn't apply it twice: { hinderPlotPoints, challengeStepDowns } — see
+// rollDice.js (written) and rollUndo.js (reversed).
 // `rolledAt` may be supplied by the caller so the roll's chat card can be stamped with the same
 // timestamp before this record exists (see rollDice.js) — that pairing is what lets a card be
 // matched back to its roll for the GM's Undo control.
-export const recordRollResult = async ({ total, effectDice, won, dice, poolEntries, rolledAt }) => {
+export const recordRollResult = async ({ total, effectDice, won, dice, poolEntries, rolledAt, autoEffects }) => {
   const record = {
     total,
     effectDice,
     won: won ?? null,
     rolledAt: rolledAt ?? Date.now(),
     dice: dice ?? [],
-    poolEntries: poolEntries ?? []
+    poolEntries: poolEntries ?? [],
+    autoEffects: autoEffects ?? null
   }
 
   if (game.user.isGM) {

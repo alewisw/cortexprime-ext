@@ -5,6 +5,7 @@
 // Kept free of Foundry globals so it's unit-testable; the flag read/write lives in
 // UserDicePool.js's _setTraitInPool.
 import { getLength } from '../../lib/helpers.js'
+import { computeSteppedTemporaryValue } from './traitDiceTemporary.js'
 
 const faceSet = value => Object.values(value ?? {}).map(String).sort()
 
@@ -208,6 +209,29 @@ export const tripleDice = value => Object.values(value ?? {})
 export const getChallengeStepDowns = poolEntries => (poolEntries ?? [])
   .filter(entry => entry?.challenged && entry.actorId && entry.traitPath)
   .map(({ actorId, traitPath }) => ({ actorId, traitPath }))
+
+/**
+ * The temporaryValue a challenged trait's dice data moves from and to: die 0 (Challenge is only
+ * offered on single-die Trait Sets) stepped down one rung. Returns null when there's nothing to
+ * write - no die, or already a d4. `before` is kept so the GM's Undo can put it back.
+ */
+export const computeChallengeStepDown = diceData => {
+  if (!diceData?.value?.[0]) return null
+
+  const before = { ...(diceData.temporaryValue ?? {}) }
+  const after = computeSteppedTemporaryValue(diceData.value, before, '0', 'down')
+
+  return sameTemporaryValue(before, after) ? null : { before, after }
+}
+
+// Key-by-key, faces compared as strings (a face can arrive as 8 or '8'); missing === {}.
+export const sameTemporaryValue = (a, b) => {
+  const entries = value => Object.entries(value ?? {}).map(([key, face]) => `${key}:${face}`).sort()
+  const entriesA = entries(a)
+  const entriesB = entries(b)
+
+  return entriesA.length === entriesB.length && entriesA.every((entry, index) => entry === entriesB[index])
+}
 
 const CHALLENGE_TYPES = ['test', 'contest', 'group']
 

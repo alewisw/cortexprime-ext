@@ -382,6 +382,11 @@ test('a challengeable trait on the spotlit actor adds x3 and steps down on roll'
     await expect.poll(() => getActorPath(gm.page, ACTOR, `${dicePath}.temporaryValue`)).toEqual({ 0: '6' })
     // The real value is untouched - only the temporary step moved.
     expect(await getActorPath(gm.page, ACTOR, `${dicePath}.value`)).toEqual({ 0: '8' })
+
+    // The roll's chat card marks the challenged entry.
+    const cardContent = await gm.page.evaluate(() =>
+      window.game.messages.contents.filter(message => message.getFlag('cortexprime-ext', 'roll')).at(-1)?.content ?? '')
+    expect(cardContent).toContain('challenged-marker')
   } finally {
     await clearPool(gm.page)
     await updateActor(gm.page, ACTOR, { [`system.actorType.traitSets.==${traitSetIndex}`]: traitSetBefore })

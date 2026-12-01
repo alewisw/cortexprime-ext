@@ -1,8 +1,7 @@
 import { dialogContent, getCurrentTheme, localizer, onSettingChanged, showPlotPointSpendAnimation } from './foundryHelpers.js'
 import { previewCrisisReduction } from './crisisPool.js'
 import { flattenPoolEntries } from './dicePoolValidation.js'
-import { getChallengeStepDowns, getHinderRewards } from './dicePoolTraitLogic.js'
-import { computeSteppedTemporaryValue } from './traitDiceTemporary.js'
+import { computeChallengeStepDown, getChallengeStepDowns, getHinderRewards } from './dicePoolTraitLogic.js'
 import { replaceAt } from './documentUpdateLogic.js'
 import { getBestNExcluding, getDiceByEffect, getDiceByTotal, getExtraDieCheckboxDisabled, getPickerCase, getRollFormula, sortHitches, sortResults } from './rollDiceLogic.js'
 import { applyContestEffectStepDown, computeHeroicStepUp, getActiveChallenge, getDiceByTargetTotal, getMyBeatTargetId, getMyChallengeTarget, getMyResponderId, getTargetRecord, getTargetTotal, recordRollResult } from './rollToBeat.js'
@@ -564,6 +563,28 @@ export default async function (pool, rollType, targetTotal, spendPlotPointForExt
     flags: { 'cortexprime-ext': { roll: { actorId: rollActorId, rolledAt } } }
   })
 
+  // The roll's automatic effects - no GM confirmation involved - worked out BEFORE the record is
+  // written, so the record can carry them (`autoEffects`) for the GM's Undo to reverse; otherwise the
+  // re-roll the undo exists for would apply them a second time (see rollUndo.js).
+  //
+  // One Plot Point per hindered trait actually rolled, during a Test/Contest/Group only. Only a
+  // player has a Plot Point pool to award into - a GM rolling a hindered trait (e.g. an NPC's)
+  // earns nothing, same as every other Plot Point award in this file.
+  const hinderRewards = (!game.user.isGM && game.user.character)
+    ? getHinderRewards(flatPoolEntries, challengeType)
+    : []
+
+  // Each challenged trait steps its die down one rung, temporarily (the same temporaryValue the
+  // sheet's step arrows write, so the owner can step it back the same way). Owner-only - the
+  // Challenge control is too, but the pool could still be rolled by someone who has since lost
+  // ownership.
+  const challengeStepDowns = getChallengeStepDowns(flatPoolEntries).flatMap(({ actorId, traitPath }) => {
+    const actor = game.actors.get(actorId)
+    const stepDown = actor?.isOwner ? computeChallengeStepDown(foundry.utils.getProperty(actor, traitPath)) : null
+
+    return stepDown ? [{ actorId, traitPath, ...stepDown }] : []
+  })
+
   // Every die that was actually rolled (not just the ones selected for the total) rides along on
   // the record, so the GM's client can open the Hitches dialog for any natural 1s — see hitches.js.
   await recordRollResult({
@@ -572,30 +593,15 @@ export default async function (pool, rollType, targetTotal, spendPlotPointForExt
     won,
     dice: [...rollResults.results, ...rollResults.hitches],
     poolEntries,
-    rolledAt
+    rolledAt,
+    autoEffects: { hinderPlotPoints: hinderRewards.length, challengeStepDowns }
   })
 
-  // One Plot Point per hindered trait actually rolled, during a Test/Contest/Group only. Only a
-  // player has a Plot Point pool to award into - a GM rolling a hindered trait (e.g. an NPC's)
-  // earns nothing, same as every other Plot Point award in this file.
-  if (!game.user.isGM && game.user.character) {
-    for (const { label } of getHinderRewards(flatPoolEntries, challengeType)) {
-      await game.user.character.changePpBy(1, false, game.i18n.format('HinderPlotPointReason', { trait: label }))
-    }
+  for (const { label } of hinderRewards) {
+    await game.user.character.changePpBy(1, false, game.i18n.format('HinderPlotPointReason', { trait: label }))
   }
 
-  // Each challenged trait steps its die down one rung, temporarily (the same temporaryValue the
-  // sheet's step arrows write, so the owner undoes it the same way). Challenge is only offered on
-  // single-die Trait Sets, hence index 0. Owner-only - the Challenge control is too, but the pool
-  // could still be rolled by someone who has since lost ownership.
-  for (const { actorId, traitPath } of getChallengeStepDowns(flatPoolEntries)) {
-    const actor = game.actors.get(actorId)
-    const diceData = actor?.isOwner ? foundry.utils.getProperty(actor, traitPath) : null
-
-    if (!diceData?.value?.[0]) continue
-
-    const temporaryValue = computeSteppedTemporaryValue(diceData.value, diceData.temporaryValue, '0', 'down')
-
-    await actor.update(replaceAt(traitPath, { temporaryValue }))
+  for (const { actorId, traitPath, after } of challengeStepDowns) {
+    await game.actors.get(actorId).update(replaceAt(traitPath, { temporaryValue: after }))
   }
 }

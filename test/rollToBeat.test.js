@@ -627,7 +627,7 @@ describe('getGroupDisplayOrder', () => {
 describe('getBlankRecord', () => {
   it('is the "never rolled" shape, with rolledAt 0 so every reactor skips it', () => {
     expect(getBlankRecord()).toEqual({
-      total: 0, effectDice: [], won: null, rolledAt: 0, dice: [], poolEntries: []
+      total: 0, effectDice: [], won: null, rolledAt: 0, dice: [], poolEntries: [], autoEffects: null
     })
   })
 

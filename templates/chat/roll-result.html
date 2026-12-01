@@ -15,6 +15,12 @@
             {{#each sourcePool as |dice|}}
               <div class="dice-tag flex-col ma-1 py-1" data-label="{{dice.label}}">
                 <div class="flex-row flex-ac flex-wrap">
+                  {{! Same icon as the sheet's Challenge control - display only here. }}
+                  {{#if dice.challenged}}
+                    <div class="flex-col pr-0">
+                      <i class="challenge-to-pool challenged-marker" title="{{localize 'ChallengedDice'}}"></i>
+                    </div>
+                  {{/if}}
                   {{#if dice.label}}
                     <div class="flex-col pr-0">
                       <p class="sub-trait-label-cpt">{{dice.label}}</p>

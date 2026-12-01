@@ -320,8 +320,6 @@ export class CortexPrimeActorSheet extends foundry.applications.api.HandlebarsAp
     const { path } = target.dataset
     const currentAssets = foundry.utils.getProperty(this.actor, `${path}.assets`) ?? {}
 
-    console.log(path, currentAssets)
-
     await this._resetDataPoint(path, 'assets', {
       ...currentAssets,
       [getLength(currentAssets)]: {

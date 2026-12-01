@@ -22,6 +22,13 @@ messages otherwise carry no handle back to a roll at all, and the card is delibe
 *before* the roll record exists, so `rollDice.js` generates the `rolledAt` up front and passes it to
 both.
 
+The roll record itself carries `autoEffects = { hinderPlotPoints, challengeStepDowns }`: what the
+roll did on its own with no GM confirmation (each step-down as `{ actorId, traitPath, before,
+after }` temporaryValues). `rollDice.js` computes these *before* writing the record and applies them
+after; the undo reads them before blanking the record, and reverses them only after. The blank sets
+`autoEffects: null` explicitly — `setFlag` merges, so leaving the key out would keep the old effects
+around for a second reversal.
+
 Snapshots are overwritten per roll and deleted once used — no history is kept. Everything the undo
 actually does is button-driven; see `docs/AUTOMATION.md`.
 

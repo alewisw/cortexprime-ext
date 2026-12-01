@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyTraitToPool, canAddDicePointToPool, canChallengeDicePointToPool, canHinderDicePointToPool, getChallengeStepDowns, getHinderRewards, tripleDice } from '../module/scripts/dicePoolTraitLogic.js'
+import { applyTraitToPool, canAddDicePointToPool, canChallengeDicePointToPool, canHinderDicePointToPool, computeChallengeStepDown, getChallengeStepDowns, getHinderRewards, sameTemporaryValue, tripleDice } from '../module/scripts/dicePoolTraitLogic.js'
 
 const place = (pool, overrides) => applyTraitToPool(pool, {
   source: 'Distinctions',
@@ -430,5 +430,39 @@ describe('canChallengeDicePointToPool', () => {
     expect(canChallengeDicePointToPool(type, 'system.actorType.simpleTraits.0.dice')).toBe(false)
     expect(canChallengeDicePointToPool(type, 'system.actorType.assets.0.dice')).toBe(false)
     expect(canChallengeDicePointToPool(type, 'system.actorType.complications.0.dice')).toBe(false)
+  })
+})
+
+describe('computeChallengeStepDown', () => {
+  it('steps die 0 down one rung, keeping where it started', () => {
+    expect(computeChallengeStepDown({ value: { 0: '8' } })).toEqual({ before: {}, after: { 0: '6' } })
+  })
+
+  it('steps down from an existing temporary step', () => {
+    expect(computeChallengeStepDown({ value: { 0: '10' }, temporaryValue: { 0: '8' } }))
+      .toEqual({ before: { 0: '8' }, after: { 0: '6' } })
+  })
+
+  it('a step that lands back on the real value clears the temporary entry', () => {
+    // Stepped UP to d10 earlier; the challenge brings it back to the real d8.
+    expect(computeChallengeStepDown({ value: { 0: '8' }, temporaryValue: { 0: '10' } }))
+      .toEqual({ before: { 0: '10' }, after: {} })
+  })
+
+  it('is null when there is nothing to write - already a d4, or no die', () => {
+    expect(computeChallengeStepDown({ value: { 0: '4' } })).toBeNull()
+    expect(computeChallengeStepDown({ value: { 0: '8' }, temporaryValue: { 0: '4' } })).toBeNull()
+    expect(computeChallengeStepDown({ value: {} })).toBeNull()
+    expect(computeChallengeStepDown(undefined)).toBeNull()
+  })
+})
+
+describe('sameTemporaryValue', () => {
+  it('compares key by key, faces as strings, missing as empty', () => {
+    expect(sameTemporaryValue({ 0: '6' }, { 0: 6 })).toBe(true)
+    expect(sameTemporaryValue(undefined, {})).toBe(true)
+    expect(sameTemporaryValue({ 0: '6' }, { 0: '8' })).toBe(false)
+    expect(sameTemporaryValue({ 0: '6' }, {})).toBe(false)
+    expect(sameTemporaryValue({ 0: '6' }, { 1: '6' })).toBe(false)
   })
 })

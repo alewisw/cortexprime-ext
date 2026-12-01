@@ -75,6 +75,8 @@ Clicking it adds the trait's current die to the pool **three times** (a d8 becom
 that pool is rolled, the trait's die is **stepped down one rung temporarily** (e.g. d8 → d6, shown
 with the usual temporary badge); use the step-up arrow beside it to restore it. A d4 can't step
 lower. Clicking the plain dice icon (or Hinder) afterwards swaps the challenged dice back out.
+The roll's chat card marks a challenged trait with the same **!!!** icon, and a GM **Undo Roll**
+puts the step-down back (see below).
 
 The option is only available on single-die Trait Sets: it's greyed out while **Has Dice** is off or
 **Has Multiple Dice** is on. Existing actors pick up the change through **Update Settings**.
@@ -242,12 +244,20 @@ roll was undone. In a Test the player goes back into Roll Next; in a Contest the
 initiator/responder roles come back; in a Group Challenge the initiative phase or the duelling queue
 and champion are restored.
 
+It also takes back what the roll did **automatically**, since the re-roll would otherwise do it a
+second time:
+
+- A **challenged** trait's temporary step-down is put back — unless someone has stepped that die
+  by hand since the roll, in which case it's left alone.
+- **Hinder** Plot Points come back off the player (a "Removed" Plot Point message is posted). If
+  they've already spent some, only what they have left is taken.
+
 **What it deliberately does not do** — this is a reset, not a full rollback:
 
 - The player's **dice pool is not restored**; they rebuild it. (It's cleared the moment a roll
   starts and is never saved anywhere.)
 - Anything you already confirmed in a dialog stays: **complications**, **Doom Pool** dice,
-  **Paradox/Trauma** traits, and any **Plot Points** spent or awarded.
+  **Paradox/Trauma** traits, and any **Plot Points** spent or awarded through a dialog.
 - The **Crisis Pool** reduction and the Contest **Effect die step-down** stay.
 
 Fix those by hand if they matter. A Hitches or Paradox dialog that's still *open* and unconfirmed is

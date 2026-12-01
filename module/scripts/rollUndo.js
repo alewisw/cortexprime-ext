@@ -1,9 +1,11 @@
 // GM-only "undo this roll" control on a roll's own chat card, so a player can roll again after a
 // mis-click or a wrong pool. Deliberately a MINIMAL reset: it restores the challenge state and
-// blanks the roll record, and nothing else. Consequences the GM already confirmed — complications,
-// Doom Pool dice, Paradox/Trauma traits, the Crisis Pool reduction, plot points spent or awarded,
-// the Contest effect step-down — are NOT reversed, and neither is the player's dice pool (it's
-// destroyed at roll time and never persisted; they rebuild it).
+// blanks the roll record. Consequences the GM already confirmed — complications, Doom Pool dice,
+// Paradox/Trauma traits, the Crisis Pool reduction, plot points spent, the Contest effect
+// step-down — are NOT reversed, and neither is the player's dice pool (it's destroyed at roll time
+// and never persisted; they rebuild it). The one exception is the roll's own automatic effects
+// (Hinder Plot Points, Challenge step-downs): nobody confirmed those, and the re-roll would apply
+// them again — see reverseAutoEffects.
 //
 // The pure decisions live in rollUndoLogic.js.
 import { findApp, localizer, onSettingChanged } from './foundryHelpers.js'
@@ -14,7 +16,8 @@ import {
   getRollToBeatTargets,
   updateActiveChallenge
 } from './rollToBeat.js'
-import { computeUndoChallenge, resolveUndoState } from './rollUndoLogic.js'
+import { computeAutoEffectReversal, computeUndoChallenge, resolveUndoState } from './rollUndoLogic.js'
+import { replaceAt } from './documentUpdateLogic.js'
 
 const CHALLENGE_TYPES = ['test', 'contest', 'group']
 
@@ -109,6 +112,25 @@ const clearPendingParadox = async (actor, rolledAt) => {
   if (pending?.rolledAt === rolledAt) await actor.setFlag('cortexprime-ext', 'pendingParadox', null)
 }
 
+// Takes back what the roll did automatically (its record's autoEffects, captured by the caller
+// BEFORE the record was blanked) - see computeAutoEffectReversal for what is and isn't restored.
+const reverseAutoEffects = async (actor, autoEffects) => {
+  const { stepDownRestores, plotPointsToRemove } = computeAutoEffectReversal({
+    autoEffects,
+    currentPp: +(actor.system.pp?.value ?? 0),
+    readTemporaryValue: (id, traitPath) => {
+      const owner = game.actors.get(id)
+      return owner ? foundry.utils.getProperty(owner, `${traitPath}.temporaryValue`) : undefined
+    }
+  })
+
+  for (const { actorId, traitPath, temporaryValue } of stepDownRestores) {
+    await game.actors.get(actorId)?.update(replaceAt(traitPath, { temporaryValue }))
+  }
+
+  if (plotPointsToRemove) await actor.changePpBy(-plotPointsToRemove, true, localizer('RollUndoHinderPlotPointReason'))
+}
+
 export const undoRoll = async (actorId, rolledAt) => {
   const actor = game.actors.get(actorId)
 
@@ -138,11 +160,17 @@ export const undoRoll = async (actorId, rolledAt) => {
 
   await clearPendingParadox(actor, rolledAt)
 
+  // Read before the blank below wipes it. Reversed only AFTER the blank, so an undo that fails
+  // part-way and is clicked again can't take the same Plot Points back twice.
+  const { autoEffects } = actor.getFlag('cortexprime-ext', 'lastRoll') ?? {}
+
   // Order matters. Blank the record FIRST: every downstream reactor gates on rolledAt, so a
   // rolledAt of 0 can't re-trigger anything. Restoring the challenge first would leave a live
   // record whose rolledAt beats the restored updatedAt, and processChallengeAdvancement would
   // immediately re-advance the very thing being undone.
   await actor.setFlag('cortexprime-ext', 'lastRoll', getBlankRecord())
+
+  await reverseAutoEffects(actor, autoEffects)
 
   // Computing from `current` INSIDE the mutator (rather than a getActiveChallenge() read taken
   // before entering it) keeps this decision - and the write that follows it - queued as one

@@ -129,3 +129,119 @@ test('the GM can undo a player\'s roll from its chat card, restoring the challen
     await player2.context.close()
   }
 })
+
+// The one thing the undo DOES reverse beyond the challenge: the roll's own automatic effects
+// (record.autoEffects). A challenged trait's step-down and a hindered trait's Plot Point both fire
+// with no GM confirmation, so without this the re-roll the undo exists for would apply them twice.
+// The pool is seeded straight onto the player's flag - the sheet controls that build it have
+// their own coverage in actor-sheet.spec.js; this is about rollDice.js and rollUndo.js.
+test('undoing a roll takes back a Challenge step-down and a Hinder Plot Point', async ({ browser }) => {
+  const gm = await openAs(browser, 'gm')
+  const player2 = await openAs(browser, 'player2')
+
+  const notActiveGM = await requireActiveGM(gm.page)
+
+  if (notActiveGM) {
+    await gm.context.close()
+    await player2.context.close()
+    test.skip(true, notActiveGM)
+  }
+
+  // Any top-level Trait with a die will do - the step-down only needs the entry's actorId and
+  // traitPath, and the roller (player2) owning the actor.
+  const target = await gm.page.evaluate(name => {
+    const actor = window.game.actors.getName(name)
+    for (const [setIndex, traitSet] of Object.entries(actor?.system.actorType?.traitSets ?? {})) {
+      for (const [traitIndex, trait] of Object.entries(traitSet.traits ?? {})) {
+        if (trait?.dice?.value?.[0]) {
+          return { actorId: actor.id, dicePath: `system.actorType.traitSets.${setIndex}.traits.${traitIndex}.dice` }
+        }
+      }
+    }
+    return null
+  }, PLAYER2_ACTOR)
+  test.skip(target === null, `${PLAYER2_ACTOR} has no Trait with a die`)
+
+  const { actorId, dicePath } = target
+  const diceBefore = await gm.page.evaluate(({ id, path }) => window.foundry.utils.getProperty(window.game.actors.get(id), path), { id: actorId, path: dicePath })
+  const ppBefore = await gm.page.evaluate(id => window.game.actors.get(id).system.pp?.value ?? 0, actorId)
+  const before = await snapshotSettings(gm.page, WRITES)
+
+  const readActor = () => gm.page.evaluate(({ id, path }) => {
+    const actor = window.game.actors.get(id)
+    return {
+      temporaryValue: window.foundry.utils.getProperty(actor, `${path}.temporaryValue`) ?? {},
+      pp: actor.system.pp?.value ?? 0
+    }
+  }, { id: actorId, path: dicePath })
+
+  try {
+    await clearChallenge(gm.page)
+    await clearRollRecord(gm.page)
+    await clearRollRecord(gm.page, PLAYER2_ACTOR)
+    await enableTestMode(gm.page)
+    await awaitSetting(player2.page, 'testModeSelectDiceValues', true)
+
+    // A known d8 with no temporary step, and Plot Points to give back.
+    await gm.page.evaluate(async ({ id, path }) => {
+      await window.game.actors.get(id).update({ [`${path}.==value`]: { 0: '8' }, [`${path}.==temporaryValue`]: {}, 'system.pp.value': 2 })
+    }, { id: actorId, path: dicePath })
+
+    await openTray(gm.page)
+
+    const gmId = await challengeIdFor(gm.page, 'gm')
+    const player2Id = await challengeIdFor(gm.page, 'player2')
+
+    // A Test, so the Hinder Plot Point is actually awarded (getHinderRewards).
+    await setChallengeType(gm.page, 'test')
+    await setInitiator(gm.page, gmId)
+    await checkResponder(gm.page, player2Id)
+    await seedRollRecord(gm.page, { total: 20, effectDice: [8] })
+
+    await player2.page.evaluate(async ({ id, path, source }) => {
+      await window.game.user.setFlag('cortexprime-ext', 'dicePool', {
+        customAdd: { label: '', value: { 0: '8' } },
+        spendPlotPointForExtraDie: false,
+        pool: {
+          [source]: {
+            0: { label: 'Challenged', value: { 0: '8', 1: '8', 2: '8' }, traitPath: path, traitSetId: null, hindered: false, challenged: true, actorId: id },
+            1: { label: 'Hindered', value: { 0: '4' }, traitPath: null, traitSetId: null, hindered: true, challenged: false, actorId: id }
+          }
+        }
+      })
+    }, { id: actorId, path: dicePath, source: PLAYER2_ACTOR })
+
+    await openTray(player2.page)
+    await player2.page.evaluate(() => window.game.cortexprime.UserDicePool.render(true))
+    await expect.poll(() => anyRollButtonEnabled(player2.page)).toBe(true)
+
+    await rollExactly(player2.page, [3, 2, 2, 2])
+
+    // Both automatic effects landed: d8 -> d6 temporarily, and one Plot Point for the hinder.
+    await expect.poll(readActor).toEqual({ temporaryValue: { 0: '6' }, pp: 3 })
+
+    const undo = gm.page.locator('.undo-roll')
+    await expect(undo).toHaveCount(1, { timeout: 15_000 })
+    await expect(undo).toBeVisible()
+    // dispatchEvent: the click deletes the card under it - see the test above.
+    await undo.dispatchEvent('click')
+
+    await expect.poll(() => getRollRecord(gm.page, PLAYER2_ACTOR).then(r => r?.rolledAt ?? 0)).toBe(0)
+    await expect.poll(readActor).toEqual({ temporaryValue: {}, pp: 2 })
+
+    // The blanked record carries no autoEffects, so nothing could be reversed a second time.
+    expect((await getRollRecord(gm.page, PLAYER2_ACTOR)).autoEffects ?? null).toBeNull()
+  } finally {
+    await clearChallenge(gm.page)
+    await clearRollRecord(gm.page)
+    await clearRollRecord(gm.page, PLAYER2_ACTOR)
+    await clearPool(player2.page)
+    await gm.page.evaluate(async ({ id, path, dice, pp }) => {
+      await window.game.actors.get(id).update({ [`${path.replace(/\.dice$/, '')}.==dice`]: dice, 'system.pp.value': pp })
+    }, { id: actorId, path: dicePath, dice: diceBefore, pp: ppBefore })
+    await restoreSettings(gm.page, before)
+
+    await gm.context.close()
+    await player2.context.close()
+  }
+})

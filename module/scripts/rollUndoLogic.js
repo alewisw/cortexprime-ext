@@ -4,7 +4,11 @@
 //
 // The undo is deliberately a minimal reset — it puts the player back in a position to roll and
 // nothing more. Consequences the GM already confirmed (complications, Doom Pool dice,
-// Paradox/Trauma, Crisis Pool reduction, plot points) are NOT reversed.
+// Paradox/Trauma, Crisis Pool reduction, plot points spent) are NOT reversed. The exception is the
+// roll's own automatic effects (the record's `autoEffects`: Hinder Plot Points and Challenge
+// step-downs) — nobody confirmed those, and the re-roll the undo exists for would apply them a
+// second time. See computeAutoEffectReversal.
+import { sameTemporaryValue } from './dicePoolTraitLogic.js'
 
 // Whether a roll's chat card should still offer an Undo button.
 //   `challengeType`/`groupPhase` describe the challenge as it was WHEN THE ROLL HAPPENED (from the
@@ -107,3 +111,23 @@ export const computeUndoChallenge = ({ snapshot, current, actorId }) => {
   // Contest and Group duelling — only the latest roll is ever offered, so nothing later can be lost.
   return { ...snapshot }
 }
+
+/**
+ * What undoing a roll's automatic effects (the roll record's `autoEffects`) has to write.
+ *
+ *   - A challenged trait goes back to its pre-roll temporaryValue, but only if it still holds
+ *     exactly what the roll left there — a step someone has made by hand since is theirs, and
+ *     restoring over it would throw that away. `readTemporaryValue(actorId, traitPath)` gives the
+ *     live value.
+ *   - Hinder Plot Points come back off the roller, never below zero: any they've already spent
+ *     stay spent (changePpBy refuses a negative result outright, so this clamps rather than lose
+ *     the whole reversal).
+ *
+ * Returns { stepDownRestores: [{ actorId, traitPath, temporaryValue }], plotPointsToRemove }.
+ */
+export const computeAutoEffectReversal = ({ autoEffects, currentPp = 0, readTemporaryValue }) => ({
+  stepDownRestores: (autoEffects?.challengeStepDowns ?? [])
+    .filter(({ actorId, traitPath, after }) => sameTemporaryValue(readTemporaryValue(actorId, traitPath), after))
+    .map(({ actorId, traitPath, before }) => ({ actorId, traitPath, temporaryValue: before ?? {} })),
+  plotPointsToRemove: Math.max(0, Math.min(autoEffects?.hinderPlotPoints ?? 0, currentPp))
+})
