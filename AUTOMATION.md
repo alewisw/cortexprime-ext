@@ -358,6 +358,21 @@ outcome to its own actor. The Hitches dialog announces its Paradox step count vi
 confirming, with zero steps, so that dismissing it can't silently suppress a Paradox that the rules
 say happens regardless of hitches.
 
+## Opportunities
+
+`module/scripts/opportunities.js`, pure logic in `opportunitiesLogic.js`. Same two-client split as
+Paradox:
+
+- **GM side**: on `lastGmRoll` (via `onSettingChanged`), the active GM reads the challenge
+  synchronously, before rollToBeat's handler advances it (hence registered before
+  `registerRollToBeat()`). `getGmOpponentIds` picks the GM's direct opponent(s) from that snapshot;
+  each gets `flags.cortexprime-ext.pendingOpportunity = { rolledAt, count, dice }`. Deduped on
+  `rolledAt`, because lastGmRoll is rewritten with the same stamp by the Contest step-down.
+- **Player side**: `updateActor` on the player's own character opens `OpportunityDialog`, deduped
+  on `rolledAt`. Confirm calls `applyOpportunityOutcomes`: `changePpBy(-cost)`, then one replacing
+  write each for complications (reindexed past removed ones) and assets (only `temporaryValue`
+  changes). The flag is never cleared; the `rolledAt` dedupe makes a stale one inert.
+
 ## GM view of player prompts and pools
 
 `module/scripts/promptMirror.js` lets the GM watch, read-only, what a player is choosing.
@@ -367,7 +382,7 @@ say happens regardless of hitches.
   player's pool (`buildPoolRows`, `promptMirrorLogic.js`) and re-renders on any player's
   `updateUser` that touches `dicePool`. A `null` value counts as an empty pool there.
 - **Prompts** are recognised by window class (`dice-picker`, `consumable-dice`,
-  `plot-point-use-dialog`, `paradox-dialog`, `give-in-confirm`) from the global
+  `plot-point-use-dialog`, `paradox-dialog`, `give-in-confirm`, `opportunity-dialog`) from the global
   `renderApplicationV2` / `closeApplicationV2` hooks, so no prompt's own code knows about mirroring.
   The only change at a call site is the Give In confirm passing that class through `confirmAction`.
   - The player's client snapshots the window's content, with live checkbox/select/input state

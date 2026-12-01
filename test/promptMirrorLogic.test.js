@@ -13,6 +13,7 @@ describe('getMirroredPromptKind', () => {
     expect(getMirroredPromptKind(['application', 'dialog', 'cortexprime', 'dice-picker'])).toBe('dice-picker')
     expect(getMirroredPromptKind(['cortexprime', 'paradox-dialog'])).toBe('paradox-dialog')
     expect(getMirroredPromptKind(['cortexprime', 'give-in-confirm'])).toBe('give-in-confirm')
+    expect(getMirroredPromptKind(['cortexprime', 'opportunity-dialog'])).toBe('opportunity-dialog')
   })
 
   it('ignores every other window', () => {

@@ -12,6 +12,7 @@ import { registerParadox } from './mage/paradox.js'
 import { registerMigrateNotesToTabs } from './scripts/migrateNotesToTabs.js'
 import { registerMigrateSectionPermissions } from './scripts/migrateSectionPermissions.js'
 import { registerMyCharacter } from './scripts/myCharacter.js'
+import { registerOpportunities } from './scripts/opportunities.js'
 import { registerPromptMirror } from './scripts/promptMirror.js'
 import { registerRollToBeat } from './scripts/rollToBeat.js'
 import { registerRollUndo } from './scripts/rollUndo.js'
@@ -32,6 +33,9 @@ export default () => {
   // Same reason again — it snapshots the active challenge as each roll lands, which is only the
   // pre-roll state if it runs before rollToBeat's handler advances it.
   registerRollUndo()
+  // Same reason again — it reads the active challenge as the GM's roll lands (lastGmRoll), to
+  // work out who the GM was rolling against before rollToBeat's handler advances it.
+  registerOpportunities()
   registerMageAscension()
   registerMigrateNotesToTabs()
   // After registerMigrateNotesToTabs() — it reads additionalTabs, which on a world still on the

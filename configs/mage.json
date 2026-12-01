@@ -83,7 +83,7 @@
           }
         }
       },
-      "assetsHaveMultipleDice": true,
+      "assetsHaveMultipleDice": false,
       "additionalTabs": {}
     },
     "1": {
@@ -762,7 +762,7 @@
           "description": ""
         }
       },
-      "assetsHaveMultipleDice": true,
+      "assetsHaveMultipleDice": false,
       "additionalTabs": {
         "0": {
           "id": "_1786624926271",
@@ -1359,7 +1359,7 @@
           "inherited": true
         }
       },
-      "assetsHaveMultipleDice": true,
+      "assetsHaveMultipleDice": false,
       "additionalTabs": {
         "0": {
           "id": "_1786624926271",
@@ -2000,7 +2000,7 @@
           "inherited": true
         }
       },
-      "assetsHaveMultipleDice": true,
+      "assetsHaveMultipleDice": false,
       "additionalTabs": {
         "0": {
           "id": "_1786624926271",
@@ -2641,7 +2641,7 @@
           "inherited": true
         }
       },
-      "assetsHaveMultipleDice": true,
+      "assetsHaveMultipleDice": false,
       "additionalTabs": {
         "0": {
           "id": "_1786624926271",
@@ -3282,7 +3282,7 @@
           "inherited": true
         }
       },
-      "assetsHaveMultipleDice": true,
+      "assetsHaveMultipleDice": false,
       "additionalTabs": {
         "0": {
           "id": "_1786624926271",
@@ -3923,7 +3923,7 @@
           "inherited": true
         }
       },
-      "assetsHaveMultipleDice": true,
+      "assetsHaveMultipleDice": false,
       "additionalTabs": {
         "0": {
           "id": "_1786624926271",
@@ -4634,7 +4634,7 @@
           "inherited": true
         }
       },
-      "assetsHaveMultipleDice": true,
+      "assetsHaveMultipleDice": false,
       "additionalTabs": {
         "0": {
           "id": "_1786624926271",
@@ -5275,7 +5275,7 @@
           "inherited": true
         }
       },
-      "assetsHaveMultipleDice": true,
+      "assetsHaveMultipleDice": false,
       "additionalTabs": {
         "0": {
           "id": "_1786624926271",
@@ -5916,7 +5916,7 @@
           "inherited": true
         }
       },
-      "assetsHaveMultipleDice": true,
+      "assetsHaveMultipleDice": false,
       "additionalTabs": {
         "0": {
           "id": "_1786624926271",
@@ -6557,7 +6557,7 @@
           "inherited": true
         }
       },
-      "assetsHaveMultipleDice": true,
+      "assetsHaveMultipleDice": false,
       "additionalTabs": {
         "0": {
           "id": "_1786624926271",
@@ -7198,7 +7198,7 @@
           "inherited": true
         }
       },
-      "assetsHaveMultipleDice": true,
+      "assetsHaveMultipleDice": false,
       "additionalTabs": {
         "0": {
           "id": "_1786624926271",

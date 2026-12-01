@@ -7,7 +7,7 @@
 import { flattenPoolEntries } from './dicePoolValidation.js'
 
 // The player-facing prompts the GM can mirror, keyed by the class each window carries.
-export const MIRRORED_PROMPT_CLASSES = ['dice-picker', 'consumable-dice', 'plot-point-use-dialog', 'paradox-dialog', 'give-in-confirm']
+export const MIRRORED_PROMPT_CLASSES = ['dice-picker', 'consumable-dice', 'plot-point-use-dialog', 'paradox-dialog', 'give-in-confirm', 'opportunity-dialog']
 
 // The mirrored kind for a window, from its class list, or null if it isn't one we mirror.
 export const getMirroredPromptKind = classes => {

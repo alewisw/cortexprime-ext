@@ -1,0 +1,23 @@
+<div>
+  <h3>{{localize 'Opportunity'}} &mdash; {{actorName}}</h3>
+  <p>{{localize 'OpportunityCost'}}: <b>{{cost}}</b></p>
+  {{#if (or summary.complications.length summary.removedComplications.length)}}
+    <p>
+      <b>{{localize 'HitchesCharacterComplications'}}:</b>
+      {{#each summary.complications as |complication|}}
+        <br>{{complication.label}} {{complication.from}} &rarr; {{complication.to}}
+      {{/each}}
+      {{#each summary.removedComplications as |label|}}
+        <br>{{label}} <i>({{localize 'OpportunityRemoved'}})</i>
+      {{/each}}
+    </p>
+  {{/if}}
+  {{#if summary.assets.length}}
+    <p>
+      <b>{{localize 'Assets'}}:</b>
+      {{#each summary.assets as |asset|}}
+        <br>{{asset.label}} {{asset.from}} &rarr; {{asset.to}} <i>({{localize 'OpportunityRestOfScene'}})</i>
+      {{/each}}
+    </p>
+  {{/if}}
+</div>

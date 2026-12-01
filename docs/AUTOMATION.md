@@ -90,7 +90,8 @@ lists, at any point (no challenge needs to be running, and nobody needs to have 
   updating live as they add or remove dice.
 - **Player Prompts**: one row per pop-up a player currently has open, with a **View** button.
   The prompts covered are **Select Your Dice**, **Spend Plot Point** (choosing a usage),
-  the **consumable dice** chooser, the **Give In** confirmation, and **Paradox**. **View** opens a
+  the **consumable dice** chooser, the **Give In** confirmation, **Paradox**, and
+  **Opportunity**. **View** opens a
   read-only copy titled "*Character*: *Prompt* (read-only)". It follows the player's clicks live
   (dice chosen, boxes ticked, a GM Re-roll) and closes itself when the player's prompt closes.
   Nothing in the copy can be clicked; the player still makes every choice themselves.
@@ -319,6 +320,37 @@ sheet is left untouched.
 
 **Confirm** posts the summary to chat, gives the player their Plot Points, and writes the new
 complications and Doom Pool. Closing the dialog without confirming changes nothing.
+
+## Opportunities
+
+The player-side mirror of Hitches. Whenever the **GM** rolls during a Test, Contest or Group
+Challenge and any die comes up **1**, an **Opportunity** dialog opens on the screen of the player the
+GM was rolling directly against:
+
+- GM rolled first in a Test/Contest → every **Roll Next** player.
+- GM was a responder, or interfering → the **Roll Now** player.
+- GM duelling in a Group Challenge → the current champion. (Group initiative rolls have no direct
+  opponent, so they offer nothing.)
+
+The dialog shows the GM's dice and one row per **1** rolled. Each row can be left on **Do not buy**,
+or spend a Plot Point to:
+
+- **Step down a complication** — pick one of your complications; its largest die steps down
+  permanently. A **d4** steps off entirely, and a complication with no dice left is removed.
+- **Step up an Asset for the rest of the scene** — pick one of your Assets; its largest die steps up
+  as a **temporary** step (the same temporary badge and restore arrow as a trait's temporary step).
+  Assets already at d12 aren't offered.
+
+Two rows may target the same complication or Asset. A row that ends up doing nothing (stepping down a
+complication an earlier row already removed, or an Asset already pushed to d12) costs nothing.
+
+The bottom of the dialog shows **Plot Points to spend** against what you have, and a live preview.
+**Confirm** is disabled while the choices cost more than you have. Confirm spends the Plot Points,
+writes the changes to your sheet and posts a summary to chat. Closing the dialog buys nothing. The GM
+can watch the dialog read-only from **Player Prompts**.
+
+The temporary Asset badge only shows on sheets whose Actor Type has **Assets have multiple dice**
+turned off. With it on, the step still applies when the Asset is added to the pool, but isn't drawn.
 
 ## Crisis Pool
 

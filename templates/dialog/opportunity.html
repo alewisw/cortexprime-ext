@@ -1,0 +1,106 @@
+<div class="sheet-cpt">
+  <div class="sheet-background"></div>
+  <div class="sheet-image"></div>
+  <div class="sheet-content pa-2">
+    <div class="section-cpt pa-2 mb-2">
+      <div class="section-image"></div>
+      <div class="section-background-alternate"></div>
+      <div class="section-content text-center">
+        <h3 class="section-primary-title-cpt">{{localize 'Opportunity'}}</h3>
+        <p class="descriptor-label-cpt">{{actorName}}</p>
+        <p>{{localize 'OpportunityIntro'}}</p>
+      </div>
+    </div>
+
+    <div class="section-cpt pa-2 mb-2">
+      <div class="section-image"></div>
+      <div class="section-background-alternate"></div>
+      <div class="section-content">
+        <div class="flex flex-c flex-wrap">
+          {{#each dice as |die|}}
+            <div class="die-icon-wrapper mx-1 my-1">
+              <div class="d{{die.faces}}{{ternary die.isHitch ' hitch' ''}}">
+                {{> (concat "systems/cortexprime-ext/templates/partials/dice/d" die.faces ".html")
+                  number=die.result
+                  type=(ternary die.isHitch 'hitch' 'unchosen')
+                }}
+              </div>
+            </div>
+          {{/each}}
+        </div>
+      </div>
+    </div>
+
+    <div class="section-cpt pa-2 mb-2">
+      <div class="section-image"></div>
+      <div class="section-background"></div>
+      <div class="section-content">
+        {{#each rows as |row|}}
+          {{!-- hitch-row: the same themed per-choice box the Hitches dialog uses. --}}
+          <div class="opportunity-row hitch-row pa-2 mb-2">
+            <div class="input-label-cpt">{{localize 'Opportunity'}} {{row.number}}</div>
+            <select class="opportunity-action input-cpt" data-index="{{row.index}}" style="width: 100%">
+              {{#each row.actions as |action|}}
+                <option value="{{action.value}}"{{ternary action.selected ' selected' ''}}>{{action.label}}</option>
+              {{/each}}
+            </select>
+            <div class="mt-1{{ternary row.showComplicationSelect '' ' hide'}}">
+              <div class="input-label-cpt">{{localize 'HitchesComplication'}}</div>
+              <select class="opportunity-target opportunity-complication-select input-cpt" data-index="{{row.index}}" style="width: 100%">
+                <option value="">{{localize 'None'}}</option>
+                {{#each row.complicationOptions as |option|}}
+                  <option value="{{option.index}}"{{ternary option.selected ' selected' ''}}>{{option.label}}</option>
+                {{/each}}
+              </select>
+            </div>
+            <div class="mt-1{{ternary row.showAssetSelect '' ' hide'}}">
+              <div class="input-label-cpt">{{localize 'OpportunityAsset'}}</div>
+              <select class="opportunity-target opportunity-asset-select input-cpt" data-index="{{row.index}}" style="width: 100%">
+                <option value="">{{localize 'None'}}</option>
+                {{#each row.assetOptions as |option|}}
+                  <option value="{{option.index}}"{{ternary option.selected ' selected' ''}}>{{option.label}}</option>
+                {{/each}}
+              </select>
+            </div>
+          </div>
+        {{/each}}
+      </div>
+    </div>
+
+    <div class="section-cpt pa-2 mb-2">
+      <div class="section-image"></div>
+      <div class="section-background"></div>
+      <div class="section-content">
+        <h3 class="section-secondary-title-cpt opportunity-cost">{{localize 'OpportunityCost'}}: {{cost}} / {{plotPoints}}</h3>
+        {{#unless affordable}}
+          <p class="opportunity-unaffordable"><b>{{localize 'OpportunityNotEnoughPlotPoints'}}</b></p>
+        {{/unless}}
+        <div class="separator-cpt my-2"></div>
+        <div class="input-label-cpt">{{localize 'HitchesCharacterComplications'}}</div>
+        {{#if (or summary.complications.length summary.removedComplications.length)}}
+          {{#each summary.complications as |complication|}}
+            <p>{{complication.label}} <b class="descriptor-label-cpt">{{complication.from}} &rarr; {{complication.to}}</b></p>
+          {{/each}}
+          {{#each summary.removedComplications as |label|}}
+            <p>{{label}} <b class="descriptor-label-cpt">{{localize 'OpportunityRemoved'}}</b></p>
+          {{/each}}
+        {{else}}
+          <p><i>{{localize 'HitchesNoComplicationChanges'}}</i></p>
+        {{/if}}
+        <div class="separator-cpt my-2"></div>
+        <div class="input-label-cpt">{{localize 'Assets'}}</div>
+        {{#if summary.assets.length}}
+          {{#each summary.assets as |asset|}}
+            <p>{{asset.label}} <b class="descriptor-label-cpt">{{asset.from}} &rarr; {{asset.to}}</b> <i>({{localize 'OpportunityRestOfScene'}})</i></p>
+          {{/each}}
+        {{else}}
+          <p><i>{{localize 'OpportunityNoAssetChanges'}}</i></p>
+        {{/if}}
+      </div>
+    </div>
+
+    <div class="flex flex-je">
+      <button class="opportunity-confirm btn btn-primary-cpt" data-action="confirmOpportunity" type="button"{{#unless affordable}} disabled{{/unless}}>{{localize 'Confirm'}}</button>
+    </div>
+  </div>
+</div>
