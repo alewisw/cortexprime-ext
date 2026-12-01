@@ -3,6 +3,7 @@ import {
   getBestNExcluding,
   getDiceByEffect,
   getDiceByTotal,
+  getExtraDieCheckboxDisabled,
   getPickerCase,
   getRollFormula,
   markResultEffect,
@@ -271,5 +272,50 @@ describe('getPickerCase', () => {
     expect(targeted).toMatchObject({ dice, total, effectDice })
 
     expect(getPickerCase(twoBigDice(), null).total).toBe(7)
+  })
+})
+
+describe('getExtraDieCheckboxDisabled', () => {
+  const state = overrides => getExtraDieCheckboxDisabled({
+    nonHitchCount: 6,
+    extraTotalChecked: false,
+    extraEffectChecked: false,
+    availablePlotPoints: 2,
+    ...overrides
+  })
+
+  it('enables both with plenty of dice and Plot Points', () => {
+    expect(state({})).toEqual({ extraTotal: false, extraEffect: false })
+  })
+
+  it('disables both with fewer than 4 non-hitch dice', () => {
+    for (const nonHitchCount of [0, 1, 2, 3]) {
+      expect(state({ nonHitchCount })).toEqual({ extraTotal: true, extraEffect: true })
+    }
+  })
+
+  it('enables either one alone with exactly 4 non-hitch dice', () => {
+    expect(state({ nonHitchCount: 4 })).toEqual({ extraTotal: false, extraEffect: false })
+  })
+
+  it('needs 5 non-hitch dice for both, whichever box is ticked first', () => {
+    expect(state({ nonHitchCount: 4, extraTotalChecked: true }).extraEffect).toBe(true)
+    expect(state({ nonHitchCount: 4, extraEffectChecked: true }).extraTotal).toBe(true)
+    expect(state({ nonHitchCount: 5, extraTotalChecked: true }).extraEffect).toBe(false)
+    expect(state({ nonHitchCount: 5, extraEffectChecked: true }).extraTotal).toBe(false)
+  })
+
+  it('disables both with no Plot Points', () => {
+    expect(state({ availablePlotPoints: 0 })).toEqual({ extraTotal: true, extraEffect: true })
+  })
+
+  it('disables the other box once a single Plot Point is committed', () => {
+    expect(state({ availablePlotPoints: 1, extraTotalChecked: true }).extraEffect).toBe(true)
+    expect(state({ availablePlotPoints: 1, extraEffectChecked: true }).extraTotal).toBe(true)
+  })
+
+  it('never disables a checked box, even when it no longer qualifies', () => {
+    expect(state({ nonHitchCount: 2, availablePlotPoints: 0, extraTotalChecked: true, extraEffectChecked: true }))
+      .toEqual({ extraTotal: false, extraEffect: false })
   })
 })

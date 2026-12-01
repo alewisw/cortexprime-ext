@@ -191,8 +191,8 @@ test('a responder\'s Select Your Dice dialog shows the GM a SELECTING row, re-ro
 
     // Enough Plot Points that a second, unintended spend can actually go through: with only 1
     // banked, changePpBy's own `newValue >= 0` guard would silently absorb the duplicate and the
-    // total would land on the right number for the wrong reason. Set before the roll, since the
-    // picker reads the available budget once, when it opens (rollDice.js:177).
+    // total would land on the right number for the wrong reason. Set before the roll so the
+    // budget is in place when the picker first lays out its checkboxes.
     await updateActor(gm.page, PLAYER1_ACTOR, { [ppPath]: 3 })
 
     await openTray(gm.page)
@@ -201,8 +201,8 @@ test('a responder\'s Select Your Dice dialog shows the GM a SELECTING row, re-ro
     // Roll & Select needs more than 2 non-hitch dice to show a real choice, and enough of them
     // that a genuine re-roll landing on the exact same faces/results again is vanishingly rare.
     // Six rather than four so the "extra total die" checkbox is near-certain to be live too: it
-    // goes inert below 3 dice left over once the effect die is set aside (rollDice.js:390-400),
-    // and any die that comes up a natural 1 is a hitch that never reaches that count.
+    // needs at least 4 non-hitch dice (getExtraDieCheckboxDisabled in rollDiceLogic.js), and any
+    // die that comes up a natural 1 is a hitch that never reaches that count.
     await clearPool(player1.page)
     await addCustomDie(player1.page, 'Die One')
     await addCustomDie(player1.page, 'Die Two')

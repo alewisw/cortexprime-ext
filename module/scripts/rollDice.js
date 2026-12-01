@@ -2,7 +2,7 @@ import { dialogContent, getCurrentTheme, localizer, onSettingChanged, showPlotPo
 import { previewCrisisReduction } from './crisisPool.js'
 import { flattenPoolEntries } from './dicePoolValidation.js'
 import { getHinderRewards } from './dicePoolTraitLogic.js'
-import { getBestNExcluding, getDiceByEffect, getDiceByTotal, getPickerCase, getRollFormula, sortHitches, sortResults } from './rollDiceLogic.js'
+import { getBestNExcluding, getDiceByEffect, getDiceByTotal, getExtraDieCheckboxDisabled, getPickerCase, getRollFormula, sortHitches, sortResults } from './rollDiceLogic.js'
 import { applyContestEffectStepDown, computeHeroicStepUp, getActiveChallenge, getDiceByTargetTotal, getMyBeatTargetId, getMyChallengeTarget, getMyResponderId, getTargetRecord, getTargetTotal, recordRollResult } from './rollToBeat.js'
 
 const getAppendDiceContent = (data) => foundry.applications.handlebars.renderTemplate('systems/cortexprime-ext/templates/partials/die-display.html', data)
@@ -40,8 +40,9 @@ const dicePicker = async rollResults => {
   const theme = getCurrentTheme()
   const challengeTarget = getMyChallengeTarget()
   // system.pp only exists once an Actor Type has been confirmed (_actorTypeConfirm in
-  // actor-sheet.js) - a player with a not-yet-typed character has 0, not a throw.
-  const availablePlotPoints = game.user.character?.system.pp?.value ?? 0
+  // actor-sheet.js) - a player with a not-yet-typed character has 0, not a throw. Read live
+  // rather than once at open, so a Plot Point gained or lost mid-dialog is reflected.
+  const getAvailablePlotPoints = () => game.user.character?.system.pp?.value ?? 0
 
   // Lets the GM's Dice Pool panel show a "SELECTING - <name>" row (see selectingRollers in
   // UserDicePool.js) with a Re-roll button while this dialog is open, and re-roll it from a
@@ -95,6 +96,15 @@ const dicePicker = async rollResults => {
   // closure, and with it the captured dialog DOM, for the rest of the session.
   const stopListeningForReroll = myActorId ? onSettingChanged(onRerollRequested) : null
 
+  // Set by bindInteractivity. Same unregister-on-close rule as the reroll listener above.
+  let refreshCheckboxAvailability = null
+
+  const ppHookId = myActorId
+    ? Hooks.on('updateActor', (actor, data) => {
+      if (actor.id === myActorId && foundry.utils.hasProperty(data, 'system.pp')) refreshCheckboxAvailability?.()
+    })
+    : null
+
   // Re-derives everything getPickerCase decides (Botch/FixedSelection/SelectEffect, Total, Effect
   // Dice, selectability) from the CURRENT rollResults and renders it fresh — used for the initial
   // render and, in test mode, again after every edited die, since editing a die's value can move
@@ -138,6 +148,8 @@ const dicePicker = async rollResults => {
     dialogOpen = false
 
     stopListeningForReroll?.()
+    if (ppHookId !== null) Hooks.off('updateActor', ppHookId)
+    refreshCheckboxAvailability = null
     // Nothing else references the dialog's DOM once the listener above is gone, but this is the
     // handle that was keeping it reachable, so drop it explicitly rather than by implication.
     capturedRoot = null
@@ -283,32 +295,24 @@ const dicePicker = async rollResults => {
 
     const effectDiceCap = () => extraEffectCheckbox?.checked ? 2 : 1
 
-    // Each checkbox is disabled whenever it's currently unchecked AND either the Plot Point
-    // budget is already fully committed to the other box, or there simply aren't enough
-    // non-hitch dice for it to change anything — with 2 or fewer dice there's no baseline
-    // effect die to extend at all (both go straight to Total per the normal rules), and
-    // "extra total" specifically also goes stale the moment fewer than 3 dice remain once
-    // the currently-selected effect dice are set aside (e.g. after picking a 2nd effect die).
-    // "Extra effect" needs the mirror image of that: a 2nd effect die is only meaningful if
-    // enough non-hitch dice remain afterward to still fill Total (2, or 3 if "extra total" is
-    // also checked) — hitches are never selectable as an effect die (see the .selectable
-    // click handler below, keyed off rollResults.results, which is already hitch-free), so
-    // with e.g. exactly 3 non-hitch dice there's no 4th die anywhere to become that 2nd effect
-    // die once the existing 1 effect + 2 total already account for all of them.
-    // A checkbox already checked is never disabled, so the player can always uncheck it.
+    // Rules live in getExtraDieCheckboxDisabled. rollResults.results is already hitch-free.
     const updateCheckboxAvailability = () => {
       if (!extraTotalCheckbox || !extraEffectCheckbox) return
 
-      const checkedCount = (extraTotalCheckbox.checked ? 1 : 0) + (extraEffectCheckbox.checked ? 1 : 0)
-      const remainingForTotal = rollResults.results.length - selectedEffectDice.length
-      const totalDiceNeeded = extraTotalCheckbox.checked ? 3 : 2
+      const disabled = getExtraDieCheckboxDisabled({
+        nonHitchCount: rollResults.results.length,
+        extraTotalChecked: extraTotalCheckbox.checked,
+        extraEffectChecked: extraEffectCheckbox.checked,
+        availablePlotPoints: getAvailablePlotPoints()
+      })
 
-      const extraTotalUseless = !pickerCase.selectable || remainingForTotal < 3
-      const extraEffectUseless = !pickerCase.selectable || rollResults.results.length < 2 + totalDiceNeeded
-
-      extraTotalCheckbox.disabled = !extraTotalCheckbox.checked && (extraTotalUseless || checkedCount >= availablePlotPoints)
-      extraEffectCheckbox.disabled = !extraEffectCheckbox.checked && (extraEffectUseless || checkedCount >= availablePlotPoints)
+      extraTotalCheckbox.disabled = disabled.extraTotal
+      extraEffectCheckbox.disabled = disabled.extraEffect
     }
+
+    // Re-pointed at the current DOM on every bind (test-mode edits and re-rolls rebuild it), so
+    // the Plot Point hook below always refreshes the live checkboxes.
+    refreshCheckboxAvailability = updateCheckboxAvailability
 
     const recompute = async () => {
       while (selectedEffectDice.length > effectDiceCap()) selectedEffectDice.shift()
@@ -352,7 +356,8 @@ const dicePicker = async rollResults => {
 
     // Individual dice are only clickable when there were enough of them to need a choice in
     // the first place (see getPickerCase) — with 2 or fewer, both checkboxes stay disabled
-    // above, so there's nothing for this handler to ever need to do.
+    // above, so there's nothing for this handler to ever need to do. Checkbox availability
+    // doesn't depend on which dice are selected, so clicks needn't refresh it.
     if (pickerCase.selectable) {
       // Delegated from .dice-box, as jQuery's .on(event, selector, fn) was, so the dice can be
       // re-rendered underneath it without rebinding.

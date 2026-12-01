@@ -105,6 +105,25 @@ export const getBestNExcluding = (nonHitchResults, excludedDice, n) => nonHitchR
   .sort((a, b) => b.result - a.result)
   .slice(0, n)
 
+// Which of the Select Your Dice dialog's two Plot Point boxes ("extra Total die", "extra Effect
+// die") are disabled. A checked box is never disabled, so the player can always uncheck it.
+// An unchecked box is disabled when the budget is already committed, or when there aren't enough
+// non-hitch dice for it to change anything: the baseline is 1 effect + 2 total = 3 dice, each box
+// needs one more, and taking both needs 5 (2 effect + 3 total). That makes the rule symmetric
+// and dependent only on the dice count — never on which effect dice happen to be selected — so
+// the order the boxes are ticked in, or dice are clicked in, can't strand a box in either state.
+// (Fewer than 4 dice also covers the non-selectable Botch/FixedSelection cases of getPickerCase.)
+export const getExtraDieCheckboxDisabled = ({ nonHitchCount, extraTotalChecked, extraEffectChecked, availablePlotPoints }) => {
+  const checkedCount = (extraTotalChecked ? 1 : 0) + (extraEffectChecked ? 1 : 0)
+  const budgetCommitted = checkedCount >= availablePlotPoints
+  const isUseless = otherChecked => nonHitchCount < 4 + (otherChecked ? 1 : 0)
+
+  return {
+    extraTotal: !extraTotalChecked && (budgetCommitted || isUseless(extraEffectChecked)),
+    extraEffect: !extraEffectChecked && (budgetCommitted || isUseless(extraTotalChecked))
+  }
+}
+
 export const getPickerCase = (results, target) => {
   if (results.length === 0) {
     return { title: 'Botch', selectable: false, dice: results, total: 0, effectDice: [] }
