@@ -1,7 +1,9 @@
 import { mkdirSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 import { authFile, joinAs, ROLE_USERS } from './foundry.js'
-import { replayPendingSnapshots } from './helpers/snapshot.js'
+import { replayPendingSnapshots, snapshotSettings } from './helpers/snapshot.js'
+
+const SUITE_DEFAULT_SETTINGS = ['playerRollAndSelect', 'playerRollForEffect', 'playerRollForTotal', 'playerRollToBeat']
 
 /**
  * Runs once before any test (wired via playwright.config.js's
@@ -29,6 +31,17 @@ export default async function globalSetup() {
   // baseline and cements them - which is exactly how a stuck traitSetEdit once poisoned three
   // consecutive runs.
   await replayPendingSnapshots(gm.page)
+
+  // Settings a real table tunes that the specs assume are at their registered defaults - with the
+  // player Roll for Total / Roll to Beat buttons hidden, every spec that clicks one fails looking
+  // for a button that isn't there. Snapshotted durably first, so global-teardown.js (or, after a
+  // killed run, the replay above on the next run) puts the world's own values back.
+  await snapshotSettings(gm.page, SUITE_DEFAULT_SETTINGS)
+  await gm.page.evaluate(async keys => {
+    for (const key of keys) {
+      await game.settings.set('cortexprime-ext', key, game.settings.settings.get(`cortexprime-ext.${key}`).default)
+    }
+  }, SUITE_DEFAULT_SETTINGS)
 
   await gm.page.evaluate(async ({ player1User, player2User }) => {
     // Assigning a character is only half the job: without an ownership

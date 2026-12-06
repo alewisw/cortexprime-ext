@@ -6,6 +6,7 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.js',
   globalSetup: './e2e/global-setup.js',
+  globalTeardown: './e2e/global-teardown.js',
   // Generous: a spec opening three real sessions spends ~15-20s per login
   // before it asserts anything, and this drives a live app rather than a
   // stub.

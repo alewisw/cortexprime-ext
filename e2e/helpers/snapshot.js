@@ -177,14 +177,19 @@ export function pendingSnapshots () {
 
 /**
  * Replays any snapshot whose restore never completed. Called by global setup, so a run that was
- * killed mid-test cannot silently leave the next one measuring against its fixture.
+ * killed mid-test cannot silently leave the next one measuring against its fixture, and by global
+ * teardown, which is how the suite baseline (global-setup.js) is put back after a run.
+ *
+ * Newest first, unwinding like a stack: a spec's leftover snapshot was taken while the suite
+ * baseline was in force, so it holds the baseline's test values. Replayed after the baseline, it
+ * would put those back over the world's real ones.
  */
 export async function replayPendingSnapshots (page) {
-  const pending = pendingSnapshots()
+  const pending = pendingSnapshots().reverse()
 
   if (!pending.length) return 0
 
-  console.warn(`\n[snapshot] ${pending.length} snapshot(s) from an earlier run were never restored.`)
+  console.warn(`\n[snapshot] replaying ${pending.length} pending snapshot(s).`)
 
   let replayed = 0
 
